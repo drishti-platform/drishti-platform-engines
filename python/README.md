@@ -27,7 +27,7 @@ lifecycle: init(EngineContext), start() pool up, suspend() no new work, resume()
 * Wire: the worker speaks the supervisor's frames (`channel.py`): the op is the output's kind, the body the request as JSON, the answer
   a result (rows, tables, meta, files as JSON) or an error (`PYT-4002` a refusal in words, `PYT-2072` a limit, `ENG-9000` the code failed).
   `boot.py`, `channel.py` and `guard.py` (the sandbox) are the supervisor's, first on the worker's path; this repository has no copy.
-  The worker's tests find them in `DRISHTI_WORKER_LIB` (a folder) or `DRISHTI_ENGINE_HOST_JAR` (the engine-host JAR), else a drishti-engine checkout beside this one.
+  The worker's tests find them in `DRISHTI_WORKER_LIB` (a folder) or `DRISHTI_ENGINE_HOST_JAR` (the engine-host JAR), else a drishti-api checkout beside this one.
 * Hand-over: table files (the host's Arrow IPC streams, `EngineContext.tableFiles()`) in a per-request private scratch folder, in and out; the engine links no Arrow class. The worker reads and writes them with **pyarrow, which it requires**: a worker on an interpreter without it stops in words naming the install command; setup only checks, nothing is installed automatically. On a host that writes no table files the engine is off in words (`ENG-7006`).
 * Kit cases recorded from Drishti's tests: `engine/tck/cases/python/items.yaml`; worker tests in `worker/tests`.
 * One JAR, no third-party code inside it (the kit's scan reads every class): the pool starts no process (the host's worker seam does); no Arrow in it either. The kit runs on the packaged JAR; `DRISHTI_PYTHON` names the interpreter the kit's host uses (it needs pyarrow).

@@ -100,7 +100,7 @@ class LaunchersTest {
                     && !p.toString().contains(Path.of("/target/").toString()) && !p.toString().contains(".git"))
                     .forEach(p -> errs.add(p + ": launchers live in run-configs/ at the repository root only"));
         }
-        String ws = read(Repo.ROOT.resolve("drishti-engines.code-workspace")).replaceAll("(?m)^//.*$", "");
+        String ws = read(Repo.ROOT.resolve("drishti-platform-engines.code-workspace")).replaceAll("(?m)^//.*$", "");
         List<String> wsNames = new ArrayList<>();
         Matcher m = LABEL.matcher(ws);
         while (m.find()) {
@@ -109,12 +109,12 @@ class LaunchersTest {
         }
         for (String n : wsNames) {
             if (!names.contains(n)) {
-                errs.add("drishti-engines.code-workspace: '" + n + "' has no run-configs launcher of that name");
+                errs.add("drishti-platform-engines.code-workspace: '" + n + "' has no run-configs launcher of that name");
             }
         }
         for (String n : names) {
             if (!wsNames.contains(n)) {
-                errs.add("drishti-engines.code-workspace: the launcher '" + n + "' has no VS Code task of that name");
+                errs.add("drishti-platform-engines.code-workspace: the launcher '" + n + "' has no VS Code task of that name");
             }
         }
         assertTrue(ws.contains("JavaSE-21"), "JavaSE-21 is configured in the workspace");

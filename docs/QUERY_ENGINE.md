@@ -7,7 +7,7 @@ summary: >-
 status: draft 1 (2026-11-22), for the E0 paper review; the module `java/engine-query` is written and not built
 descriptor: java/engine-query/src/main/resources/META-INF/drishti-engine/query.engine.yaml
 design: Drishti docs/plans/ENGINE_INTEGRATION_DESIGN.md sections 2.2 (rows 16 to 23 and 25), 2.3, 2.4, 2.6 (M3); EN-45 to EN-55
-specification: drishti-engine spec/1/SPEC.md draft 3 (sections 3.2, 5.2, 6.2.1, 8.1 rule 6, 8.6, 12.4)
+specification: drishti-api spec/1/SPEC.md draft 3 (sections 3.2, 5.2, 6.2.1, 8.1 rule 6, 8.6, 12.4)
 ---
 
 # The query engine

@@ -10,7 +10,7 @@ status: 0.1.0 on engine-api 0.1.3 (host and kit 0.1.3); all five engines are bui
 coordinates: {groupId: com.ash.engines, artifacts: [engine-capacity, engine-genomics-workbench, engine-indicators, engine-query, engines-python]}
 java: 21
 modules: [engine-capacity, engine-genomics-workbench, engine-indicators, engine-query, python (engine, pool), engines-guards]
-depends-on: [engine-api 0.1.3 (provided: drishti-engine 0.1.3), pyarrow (the python engine's worker interpreter; checked, never installed), tools-xlsx 1.1.0 (provided: the workbook writer), engine-tck and engine-cli (test: the kit)]
+depends-on: [engine-api 0.1.3 (provided: drishti-api 1.0.0-SNAPSHOT), pyarrow (the python engine's worker interpreter; checked, never installed), tools-xlsx 1.1.0 (provided: the workbook writer), engine-tck and engine-cli (test: the kit)]
 commands: {build: "cd java && ./mvnw clean verify", kit: "java -jar engine-tck-<v>-cli.jar tck run --engine <jar> --cases <dir> --out <dir>"}
 consumers: [Drishti (the host): its install holds the capacity, indicators, query and python JARs in <home>/lib/engines; the Drishti Genomics application installs engine-genomics-workbench into its own engines folder]
 design: docs/plans/ENGINE_INTEGRATION_DESIGN.md in the Drishti repository (sections 2, 14 and the owner direction of 2026-11-22)
@@ -20,7 +20,7 @@ licence: proprietary (LICENSE)
 # Drishti Engines
 
 First-party **platform engines**, one module and one JAR each, built on the
-[drishti-engine](https://github.com/drishti-platform/drishti-engine) API and proven by its kit. None is compiled into a host: a host loads
+[drishti-api](https://github.com/drishti-platform/drishti-api) API and proven by its kit. None is compiled into a host: a host loads
 each JAR from its lib folder, checks the versions it was built against and the licence's product id, and binds it by configuration.
 
 | Engine | JAR | Product id | Inputs | Outputs | What it replaces |
@@ -51,8 +51,8 @@ Each engine's kit cases carry answers recorded from the code it replaces, so par
 
 ## Build and run in the IDE
 
-JDK 21. Build the engine API first (`drishti-engine`, `engine-api`, host and kit `0.1.3`) so `engine-api`, `engine-tck` and `engine-cli` are in the local repository, then
-`cd java && ./mvnw clean verify`. The python engine's worker needs **pyarrow** in its interpreter (`DRISHTI_PYTHON` names the one the integration tests use): this build only checks for it; if it is missing, install it yourself, e.g. `<python> -m pip install pyarrow`. IntelliJ launchers are in `run-configs/`, VS Code tasks of the same names in `drishti-engines.code-workspace`.
+JDK 21. Build the engine API first (`drishti-api`, `engine-api`, host and kit `1.0.0-SNAPSHOT`) so `engine-api`, `engine-tck` and `engine-cli` are in the local repository, then
+`cd java && ./mvnw clean verify`. The python engine's worker needs **pyarrow** in its interpreter (`DRISHTI_PYTHON` names the one the integration tests use): this build only checks for it; if it is missing, install it yourself, e.g. `<python> -m pip install pyarrow`. IntelliJ launchers are in `run-configs/`, VS Code tasks of the same names in `drishti-platform-engines.code-workspace`.
 
 ## Binding the two small engines
 

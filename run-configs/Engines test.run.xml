@@ -3,7 +3,7 @@
   Drishti Engines. Proprietary: see LICENSE.
 
   Engines: test: every unit test, the kit on each packaged JAR and the guards.
-  Use it when: before a push; build the engine API first (drishti-engine develop installed locally).
+  Use it when: before a push; build the engine API first (drishti-api installed locally).
   Shared, so it is in git: copy the configuration (Ctrl+D) to change it; a pull overwrites this file.
 -->
 <component name="ProjectRunConfigurationManager">

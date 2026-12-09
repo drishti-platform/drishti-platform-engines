@@ -52,7 +52,7 @@ public final class CapacityEngine extends EngineBase {
         p.inputs().forEach(i -> wanted.add(i.param()));
         if (!declared.equals(wanted)) {
             throw new EngineException("ENG-1003", Kind.REFUSED,
-                    "the descriptor's parameters and the planner's inputs differ; run tools/capacity_descriptor.py in the drishti-engines repository");
+                    "the descriptor's parameters and the planner's inputs differ; run tools/capacity_descriptor.py in the drishti-platform-engines repository");
         }
         this.planner = p;
     }

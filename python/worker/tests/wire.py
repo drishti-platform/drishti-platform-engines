@@ -16,7 +16,7 @@
 
 The supervisor's three Python files (``boot.py``, ``channel.py``, ``guard.py``) are the engine-host's, not this repository's: they are
 read from the folder named by ``DRISHTI_WORKER_LIB``, else from the engine-host JAR named by ``DRISHTI_ENGINE_HOST_JAR``, else from a
-checkout of drishti-engine beside this repository. Nothing is installed; none of them is found: the tests fail in words."""
+checkout of drishti-api beside this repository. Nothing is installed; none of them is found: the tests fail in words."""
 from __future__ import annotations
 
 import atexit
@@ -53,12 +53,12 @@ def supervisor_lib() -> str:
         return out
     for up in range(2, 6):
         base = os.path.abspath(os.path.join(HERE, *([".."] * up)))
-        for sibling in ("drishti-engine", os.path.join("..", "drishti-engine")):
+        for sibling in ("drishti-api", os.path.join("..", "drishti-api")):
             c = os.path.join(base, sibling, CHECKOUT)
             if os.path.isfile(os.path.join(c, "guard.py")):
                 return c
     raise RuntimeError("the supervisor's boot.py, channel.py and guard.py were not found: set DRISHTI_WORKER_LIB to their folder, or "
-                       "DRISHTI_ENGINE_HOST_JAR to the engine-host JAR (drishti-engine 0.1.2.1 or later)")
+                       "DRISHTI_ENGINE_HOST_JAR to the engine-host JAR (drishti-api 1.0.0 or later; was drishti-engine 0.1.2.1)")
 
 
 LIB = supervisor_lib()
