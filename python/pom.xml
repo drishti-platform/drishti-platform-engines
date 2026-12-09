@@ -33,7 +33,7 @@
   </build>
   <dependencyManagement>
     <dependencies>
-      <dependency><groupId>com.ash.drishtiplatform.api.engine</groupId><artifactId>engine-bom</artifactId><version>${engine.version}</version><type>pom</type><scope>import</scope></dependency>
+      <dependency><groupId>com.ash.drishtiplatform.api.engine</groupId><artifactId>drishti-api-bom</artifactId><version>${engine.version}</version><type>pom</type><scope>import</scope></dependency>
       <dependency><groupId>com.ash.drishtiplatform.tools</groupId><artifactId>tools-bom</artifactId><version>${drishti.tools.version}</version><type>pom</type><scope>import</scope></dependency>
       <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.12.2</version></dependency>
       <dependency><groupId>org.assertj</groupId><artifactId>assertj-core</artifactId><version>3.27.7</version></dependency>

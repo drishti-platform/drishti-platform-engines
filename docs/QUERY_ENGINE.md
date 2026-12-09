@@ -13,7 +13,7 @@ specification: drishti-api spec/1/SPEC.md draft 3 (sections 3.2, 5.2, 6.2.1, 8.1
 # The query engine
 
 Today Drishti answers a pivot view and a BI visual with **two stacks**: the pivot core (`drishti-bicompute`, `server/pivot`,
-`kernel.api.pivot`) and the BI query engine (`server/bi/engine`, `bi/plan`, `bi/sql`, `bi/layer`), each with its own in-process
+`kernel.pivot`) and the BI query engine (`server/bi/engine`, `bi/plan`, `bi/sql`, `bi/layer`), each with its own in-process
 DuckDB, its own cache and its own live path; derived kinds (`engine/source/derived`) are a third grouper. EN-51 makes them **one
 engine**: one planner, one set of aggregate states, one finisher, one explanation; the SQL executor that groups at the source is the
 **host's**, reached only through the grouped scan (`InputTable.offers` and `groups`), so access rules hold by construction and the
