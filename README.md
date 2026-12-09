@@ -12,7 +12,7 @@ java: 21
 modules: [engine-capacity, engine-genomics-workbench, engine-indicators, engine-query, python (engine, pool), engines-guards]
 depends-on: [engine-api 0.1.3 (provided: drishti-engine 0.1.3), pyarrow (the python engine's worker interpreter; checked, never installed), tools-xlsx 1.1.0 (provided: the workbook writer), engine-tck and engine-cli (test: the kit)]
 commands: {build: "cd java && ./mvnw clean verify", kit: "java -jar engine-tck-<v>-cli.jar tck run --engine <jar> --cases <dir> --out <dir>"}
-consumers: [Drishti (the host, from H2): the base distribution includes these JARs in <home>/lib/engines]
+consumers: [Drishti (the host): its install holds the capacity, indicators, query and python JARs in <home>/lib/engines; the Drishti Genomics application installs engine-genomics-workbench into its own engines folder]
 design: docs/plans/ENGINE_INTEGRATION_DESIGN.md in the Drishti repository (sections 2, 14 and the owner direction of 2026-11-22)
 licence: proprietary (LICENSE)
 ---
@@ -30,6 +30,8 @@ each JAR from its lib folder, checks the versions it was built against and the l
 | `indicators` | `engine-indicators` | `drishti-economy` | rows with `ECONOMY`, `INDICATOR`, `YEAR` (integer), `VALUE`, `UNIT`; Drishti binds the `macro-indicator` kind (`HISTORY` items) | `series`, `ranks` | nothing: the economy module computes no derived series today, so this is born as an engine |
 | `python` | `python/engine` (one JAR: descriptor, worker package, pool and binding) | `drishti-platform` | approved code (`code`, `platform/code-item@1`) and open frames | `measure`, `column`, `transform`, `visual`, `cell`, `function`, `check` | Drishti's python, pivot-function and reactive pools: named pools of workers on the host's worker seam (the supervisor starts them), strict sandbox for the code people write. The pool is host-side code (a JAR's kit scan forbids starting a process); see [python/README.md](python/README.md) |
 | `query` | `engine-query` | `drishti-platform` | one open input, `tables`: any table the request's document names, read as the caller | `cells`, `members`, `changes` | Drishti's two query stacks, the pivot core and the BI query engine (each with its own DuckDB), and derived kinds: one planner, one executor path through the host's grouped scan (EN-51). Design and E0 open points: [docs/QUERY_ENGINE.md](docs/QUERY_ENGINE.md) |
+
+The framework's `lib/engines` holds the four engines `capacity`, `indicators`, `query` and `python`; `genomics-workbench` is installed by the Drishti Genomics application into its own engines folder (`tools/app.py install --engines-build <this build's target folder>`), and the Drishti Banking application installs the Drishti Risk engines the same way.
 
 ## Parity data
 
