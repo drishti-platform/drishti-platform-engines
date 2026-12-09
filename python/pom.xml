@@ -5,7 +5,7 @@
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
-  <groupId>com.ash.engines</groupId>
+  <groupId>com.ash.drishtiplatform.engines</groupId>
   <artifactId>engines-python-parent</artifactId>
   <version>0.1.0</version>
   <packaging>pom</packaging>
@@ -33,8 +33,8 @@
   </build>
   <dependencyManagement>
     <dependencies>
-      <dependency><groupId>com.ash.engine</groupId><artifactId>engine-bom</artifactId><version>${engine.version}</version><type>pom</type><scope>import</scope></dependency>
-      <dependency><groupId>com.ash.tools</groupId><artifactId>tools-bom</artifactId><version>${drishti.tools.version}</version><type>pom</type><scope>import</scope></dependency>
+      <dependency><groupId>com.ash.drishtiplatform.api.engine</groupId><artifactId>engine-bom</artifactId><version>${engine.version}</version><type>pom</type><scope>import</scope></dependency>
+      <dependency><groupId>com.ash.drishtiplatform.tools</groupId><artifactId>tools-bom</artifactId><version>${drishti.tools.version}</version><type>pom</type><scope>import</scope></dependency>
       <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.12.2</version></dependency>
       <dependency><groupId>org.assertj</groupId><artifactId>assertj-core</artifactId><version>3.27.7</version></dependency>
     </dependencies>

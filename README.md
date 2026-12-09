@@ -7,7 +7,7 @@ summary: >-
   and python (approved Python on one process pool). Each is a function from contract tables to tables with its descriptor (and the product
   id a licence grants) and its kit cases, and each rides on the engine API's `EngineBase`.
 status: 0.1.0 on engine-api 0.1.3 (host and kit 0.1.3); all five engines are built and pass their unit tests and the whole kit (laws, recorded cases, explanations, workbooks, gates); python is in the Java reactor under the guards
-coordinates: {groupId: com.ash.engines, artifacts: [engine-capacity, engine-genomics-workbench, engine-indicators, engine-query, engines-python]}
+coordinates: {groupId: com.ash.drishtiplatform.engines, artifacts: [engine-capacity, engine-genomics-workbench, engine-indicators, engine-query, engines-python]}
 java: 21
 modules: [engine-capacity, engine-genomics-workbench, engine-indicators, engine-query, python (engine, pool), engines-guards]
 depends-on: [engine-api 0.1.3 (provided: drishti-api 1.0.0-SNAPSHOT), pyarrow (the python engine's worker interpreter; checked, never installed), tools-xlsx 1.1.0 (provided: the workbook writer), engine-tck and engine-cli (test: the kit)]
@@ -68,7 +68,7 @@ JDK 21. Build the engine API first (`drishti-api`, `engine-api`, host and kit `1
 
 ## Engine obligations
 
-Every engine here extends `com.ash.engine.EngineBase`, which writes once what an engine shares (specification 7.1, 7.4, 7.5):
+Every engine here extends `com.ash.drishtiplatform.api.engine.EngineBase`, which writes once what an engine shares (specification 7.1, 7.4, 7.5):
 
 - the five lifecycle methods `init`, `start`, `suspend`, `resume`, `shutdown`, with their transition rules (a call in a state that does not
   allow it is `ENG-5020` and changes nothing; a hook that throws leaves the engine FAILED with its words);

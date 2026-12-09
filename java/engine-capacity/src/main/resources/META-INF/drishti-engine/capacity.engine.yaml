@@ -8,7 +8,7 @@ about: >-
   Sizes one Drishti server from the counts an administrator types: heap, memory, disk, CPU, the settings and JVM arguments to use and the
   warnings to read. It has no inputs: one evaluator runs the expressions of capacity/planner.yaml over the request's parameters, and the
   explanation and the workbook are generated from the same steps.
-publisher: { id: com.ash.engines, name: Drishti Engines }
+publisher: { id: com.ash.drishtiplatform.engines, name: Drishti Engines }
 product: drishti-platform
 api: "0.1.3"
 platform: { tools: "1.1" }

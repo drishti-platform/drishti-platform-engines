@@ -10,7 +10,7 @@ First release: five engines (capacity, indicators, genomics-workbench, query, py
 * **ONE self-contained python engine JAR (lane W2b):** a Drishti host could not host the python engine (the descriptor's `worker:` line is never
   paired with a Java class, so "python" read as not installed; the pool JAR had no registration). Now `python/engine` (artifact
   `engines-python`) is the one JAR: descriptor, worker package, the pool and binding, and `PythonEngine` (no-arg, registered in
-  `META-INF/services/com.ash.engine.Engine` like every engine). The `worker:` line is gone from the descriptor, the separate `python/pool`
+  `META-INF/services/com.ash.drishtiplatform.api.engine.Engine` like every engine). The `worker:` line is gone from the descriptor, the separate `python/pool`
   module and the kit stand-in `PythonKitEngine` are deleted (one way). The kit runs on the packaged JAR (`KitRun.jar`, as `engine tck run`
   does).
 * **Engine 0.1.3 (lane W2c): the python engine on the host's table files, pyarrow in the worker.** Pinned to engine API/host/kit 0.1.3

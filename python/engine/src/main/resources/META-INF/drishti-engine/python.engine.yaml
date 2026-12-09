@@ -19,7 +19,7 @@ about: >-
   Python code people write and an administrator approved (measures, derived columns, transforms, visuals, notebook cells and custom
   aggregate functions), run on the host's one process pool, over frames read as the person who asks. The code is an input under a
   contract, never configuration; its figures are explained by one counted opaque step that names the code and its hash.
-publisher: { id: com.ash.engines, name: Drishti Engines }
+publisher: { id: com.ash.drishtiplatform.engines, name: Drishti Engines }
 product: drishti-engines
 api: "0.1.3"
 platform: { tools: "1.1" }

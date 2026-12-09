@@ -9,7 +9,7 @@ about: >-
   response of the carriers of a gene against the others), the cohort matrix (the most altered genes, the samples sorted so each gene's carriers
   sit together), the activity of protein designs by round (five percentiles) and the leaderboard of the best designs. Every figure is explained
   and has a workbook.
-publisher: { id: com.ash.engines, name: Drishti Engines }
+publisher: { id: com.ash.drishtiplatform.engines, name: Drishti Engines }
 product: drishti-genomics
 api: "0.1.3"
 platform: { tools: "1.1" }

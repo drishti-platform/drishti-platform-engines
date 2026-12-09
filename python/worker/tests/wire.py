@@ -32,7 +32,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 SDK = os.path.normpath(os.path.join(HERE, "..", "src"))
 FILES = ("boot.py", "channel.py", "guard.py")
-RESOURCE = "com/ash/engine/host/process/"
+RESOURCE = "com/ash/drishtiplatform/api/engine/host/process/"
 CHECKOUT = os.path.join("java", "engine-host", "src", "main", "resources", RESOURCE)
 
 READY, CALL, RESULT, ERROR, CANCEL, PROGRESS, SHUTDOWN, STARTED = 1, 2, 3, 4, 5, 6, 7, 8

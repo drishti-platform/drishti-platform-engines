@@ -9,7 +9,7 @@ about: >-
   percentage change, the compound annual growth over a number of years, the mean and the spread of the history, how far the latest value
   stands from that history (a z-score), and where the economy ranks among the economies of the same indicator. Every figure is explained and
   has a workbook.
-publisher: { id: com.ash.engines, name: Drishti Engines }
+publisher: { id: com.ash.drishtiplatform.engines, name: Drishti Engines }
 product: drishti-economy
 api: "0.1.3"
 platform: { tools: "1.1" }
