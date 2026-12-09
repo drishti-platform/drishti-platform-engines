@@ -14,7 +14,7 @@
 
 """The python engine's worker process, started and watched by the host's one supervisor (engine API 0.1.2, wire version 1).
 
-The supervisor starts ``<python> -I -B boot.py engine_python.worker --engines <module:Class,...>``; its ``boot.py`` puts its own folder
+The supervisor starts ``<python> -I -B boot.py drishti_engine_python.worker --engines <module:Class,...>``; its ``boot.py`` puts its own folder
 (``channel``, the wire, and ``guard``, the sandbox: the supervisor's, never shadowed) and the engine's code path on the module path, and
 its environment says the mode, the isolation and the limits (``channel.settings()``). Calls arrive as frames: the op is the kind, the
 body is the request as JSON (id, engine, params, user, scratch, inputs, ...), and the answer is a RESULT frame (the rows, tables, meta and
@@ -310,7 +310,7 @@ def _body(m: dict) -> bytes:
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(prog="engine_python.worker")
+    p = argparse.ArgumentParser(prog="drishti_engine_python.worker")
     p.add_argument("--engines", required=True, help="module:Class[,module:Class...]")
     args = p.parse_args(argv)
     warnings.filterwarnings("ignore", message=".*multi-threaded.*fork.*", category=DeprecationWarning)

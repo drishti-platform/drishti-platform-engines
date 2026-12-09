@@ -26,7 +26,7 @@ import pytest
 import wire
 import pyarrow as pa
 
-from engine_python import frames, pivot_fn
+from drishti_engine_python import frames, pivot_fn
 
 WRET = '''
 from drishti_pivot import function, Mergeable
@@ -146,7 +146,7 @@ def _frame(header, body=b""):
 def test_the_worker_process_and_its_sandbox():
     sdk = os.path.dirname(os.path.dirname(os.path.abspath(pivot_fn.__file__)))
     env = {"PYTHONPATH": sdk}
-    p = subprocess.Popen([sys.executable, "-I", "-c", "import sys; sys.path[:0] = [%r, %r]; from engine_python import pivot_fn; "
+    p = subprocess.Popen([sys.executable, "-I", "-c", "import sys; sys.path[:0] = [%r, %r]; from drishti_engine_python import pivot_fn; "
                           "sys.exit(pivot_fn.main())" % (sdk, wire.LIB)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
     try:
         ready = pivot_fn.read_frame(p.stdout)

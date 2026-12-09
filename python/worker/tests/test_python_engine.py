@@ -25,9 +25,9 @@ import pytest
 
 import pyarrow as pa
 
-from engine_python import frames
-from engine_python.contract import ComputeError, Inputs, Progress, Request
-from engine_python.engine import PythonEngine, code_hash
+from drishti_engine_python import frames
+from drishti_engine_python.contract import ComputeError, Inputs, Progress, Request
+from drishti_engine_python.engine import PythonEngine, code_hash
 
 FRAME = pa.table({"desk": ["A", "A", "B"], "pnl1d": [1.0, 2.0, 5.0], "id": ["1", "2", "3"]})
 

@@ -39,7 +39,7 @@ class PoolDefaultsTest {
         PoolSettings base = PoolSettings.defaults();
         Map<String, PoolSettings> all = new java.util.LinkedHashMap<>();
         all.put("default", base);
-        all.putAll(PoolSettings.pools(Map.of("pivot-fn", Map.of("engines", List.of("engine_python.pivot_fn:Functions")), "python", Map.of("isolation", "strict")),
+        all.putAll(PoolSettings.pools(Map.of("pivot-fn", Map.of("engines", List.of("drishti_engine_python.pivot_fn:Functions")), "python", Map.of("isolation", "strict")),
                 base));
         return all;
     }
@@ -113,13 +113,13 @@ class PoolDefaultsTest {
     void theSpecIsAPlainValueTheSupervisorStarts() {
         PoolSettings s = PoolSettings.defaults();
         var spec = s.spec("default", s.resolve("default", LINUX), List.of("sdk/abc"));
-        assertThat(spec.entry()).isEqualTo("engine_python.worker");
+        assertThat(spec.entry()).isEqualTo("drishti_engine_python.worker");
         assertThat(spec.args()).containsExactly("--engines", PoolSettings.PYTHON_ENGINE);
         assertThat(spec.mode()).isEqualTo("fork");
         assertThat(spec.codePath()).containsExactly("sdk/abc");
         assertThat(spec.recycleAfter()).isEqualTo(200);
         assertThat(s.spec("default", s.resolve("default", WINDOWS), List.of("sdk/abc")).recycleAfter()).as("warm worker of code people write: retired after each call").isEqualTo(1);
-        PoolSettings other = PoolSettings.pools(Map.of("pivot-fn", Map.of("engines", List.of("engine_python.pivot_fn:Functions"))), s).get("pivot-fn");
+        PoolSettings other = PoolSettings.pools(Map.of("pivot-fn", Map.of("engines", List.of("drishti_engine_python.pivot_fn:Functions"))), s).get("pivot-fn");
         assertThat(other.spec("pivot-fn", other.resolve("pivot-fn", WINDOWS), List.of("sdk/abc")).recycleAfter()).isEqualTo(50);
     }
 

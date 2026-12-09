@@ -26,13 +26,13 @@ import pyarrow as pa
 import pytest
 
 import wire
-from engine_python import frames
-from engine_python.contract import Inputs, Progress, Request
-from engine_python.samples.vectors import VectorEngine
+from drishti_engine_python import frames
+from drishti_engine_python.contract import Inputs, Progress, Request
+from drishti_engine_python.samples.vectors import VectorEngine
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SDK = os.path.normpath(os.path.join(HERE, "..", "src"))
-ENGINES = "engine_python.samples.vectors:VectorEngine,fault_engines.faults:FaultEngine"
+ENGINES = "drishti_engine_python.samples.vectors:VectorEngine,fault_engines.faults:FaultEngine"
 FAULTS = "fault_engines.faults:FaultEngine"
 
 
@@ -67,7 +67,7 @@ def test_a_million_doubles_are_read_without_copying(tmp_path):
 
 def test_a_worker_without_pyarrow_stops_in_words(tmp_path):
     code = ("import sys; sys.path[:0] = [%r, %r]; sys.modules['pyarrow'] = None\n"
-            "from engine_python import worker\nsys.exit(worker.main(['--engines', 'x:Y']))" % (wire.LIB, SDK))
+            "from drishti_engine_python import worker\nsys.exit(worker.main(['--engines', 'x:Y']))" % (wire.LIB, SDK))
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
     assert r.returncode == 3 and "needs pyarrow" in r.stderr and "pip install pyarrow" in r.stderr
 
@@ -95,8 +95,8 @@ def test_the_sample_engine_sums_columns_and_vectors(tmp_path):
 
 
 def test_the_path_sum_engine_adds_paths_day_by_day_in_the_shape_of_its_java_twin(tmp_path):
-    from engine_python.contract import ComputeError
-    from engine_python.samples.paths import PathSumEngine
+    from drishti_engine_python.contract import ComputeError
+    from drishti_engine_python.samples.paths import PathSumEngine
     os.makedirs(tmp_path / "in")
     frames.write_file(pa.table({"BOOK": ["B1", "B1"], "PNL": _vectors(2, 3, [1, -2, 3, 10, 20, -30])}), tmp_path / "in" / "values.arrows")
     seen = []
@@ -125,7 +125,7 @@ def test_the_worker_answers_isolates_and_refuses(mode, tmp_path):
         assert words["wire"] == "1" and words["mode"] == mode and words["runtime"].startswith("python ")
         assert "sum-vectors" in words["engines"]
         files = {"values": frames.to_bytes(pa.table({"X": [1.0, 2.0]}))}
-        out = w.run("echo", "engine_python.samples.vectors:VectorEngine", files=files, a=1)
+        out = w.run("echo", "drishti_engine_python.samples.vectors:VectorEngine", files=files, a=1)
         assert out["result"]["rows"][0]["params"] == {"a": 1}
         assert frames.read(str(tmp_path / "r1" / out["result"]["tables"]["values"])).to_pylist() == [{"X": 1.0}, {"X": 2.0}]
         w.run("leak", FAULTS, files=files, value="secret")

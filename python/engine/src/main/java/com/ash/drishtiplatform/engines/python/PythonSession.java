@@ -146,7 +146,7 @@ final class PythonSession implements Session, Explaining, Incremental {
                 return new Run(null, List.of(), missing);
             }
             Map<String, Object> params = params(request, output, item, s);
-            PoolRequest pr = new PoolRequest(scratch.dir().getFileName().toString(), "engine_python.engine:PythonEngine", output, params, request.actor(),
+            PoolRequest pr = new PoolRequest(scratch.dir().getFileName().toString(), "drishti_engine_python.engine:PythonEngine", output, params, request.actor(),
                     List.of(), request.visibility() == null ? "" : request.visibility().signature(), request.requestClass(), request.seed(), scratch, files,
                     control.deadline(), control::cancelled, p -> progress(control, p), s.cpuSeconds());
             PoolResult result = pool.submit(pr);

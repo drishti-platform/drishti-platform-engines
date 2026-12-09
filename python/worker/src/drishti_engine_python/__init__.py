@@ -14,7 +14,7 @@
 
 """The worker package of the ``python`` engine: the table files (pyarrow, required), the engine contract, the worker loop the pool manager starts,
 the sandbox, the items runtime (measure, column, transform, visual, cell) and the pivot-function runtime, behind one class,
-``engine_python.engine:PythonEngine``. pyarrow is required; pandas, NumPy and the others only as the site's approved, pinned
+``drishti_engine_python.engine:PythonEngine``. pyarrow is required; pandas, NumPy and the others only as the site's approved, pinned
 environment provides them. Runs in any interpreter of 3.10 or later."""
 
 __version__ = "1.0.0"

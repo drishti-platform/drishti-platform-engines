@@ -61,7 +61,7 @@ public record PoolSettings(int workersMin, int workersMax, long memoryBytes, int
     }
 
     /** The module:Class of the python engine's own worker engine. */
-    public static final String PYTHON_ENGINE = "engine_python.engine:PythonEngine";
+    public static final String PYTHON_ENGINE = "drishti_engine_python.engine:PythonEngine";
 
     /** The keys of a pool's entry in the {@code pools} document; any other key is refused in words. */
     static final Set<String> POOL_KEYS = Set.of("workers", "workers-min", "workers-max", "memory-mb", "cpu-seconds", "recycle-after", "batch-share", "idle-stop-seconds", "mode",
@@ -298,7 +298,7 @@ public record PoolSettings(int workersMin, int workersMax, long memoryBytes, int
      * @param codePath the worker package (and any folder of worker engines), relative to the engine's work folder
      */
     WorkerSpec spec(String name, Plan plan, List<String> codePath) {
-        return new WorkerSpec(name, WorkerSpec.Kind.PYTHON, "engine_python.worker", List.of("--engines", String.join(",", engines)), codePath,
+        return new WorkerSpec(name, WorkerSpec.Kind.PYTHON, "drishti_engine_python.worker", List.of("--engines", String.join(",", engines)), codePath,
                 workersMin, workersMax, plan.mode(), plan.isolation(), memoryBytes, cpuSeconds, recycle(plan.mode()), idleStop, startTimeout,
                 batchShare > 0 ? batchShare : 1.0 / workersMax);
     }

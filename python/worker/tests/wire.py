@@ -12,7 +12,7 @@
 #
 # See the LICENSE file in the root of this repository for the full terms.
 """The host's end of the supervisor's channel, for the worker's tests: it starts the worker as the supervisor does
-(``<python> -I -B boot.py engine_python.worker --engines ..``, the mode, isolation and limits in the environment) and speaks frames.
+(``<python> -I -B boot.py drishti_engine_python.worker --engines ..``, the mode, isolation and limits in the environment) and speaks frames.
 
 The supervisor's three Python files (``boot.py``, ``channel.py``, ``guard.py``) are the engine-host's, not this repository's: they are
 read from the folder named by ``DRISHTI_WORKER_LIB``, else from the engine-host JAR named by ``DRISHTI_ENGINE_HOST_JAR``, else from a
@@ -90,7 +90,7 @@ class Host:
                "DRISHTI_WORKER_ISOLATION": isolation, "DRISHTI_WORKER_MEMORY": str(memory), "DRISHTI_WORKER_CPU_SECONDS": str(cpu_seconds),
                "DRISHTI_WORKER_NAME": "test/worker", "DRISHTI_WORKER_WIRE": "1"}
         self.tmp = tmp_path
-        self.p = subprocess.Popen([sys.executable, "-I", "-B", os.path.join(LIB, "boot.py"), "engine_python.worker", "--engines", engines],
+        self.p = subprocess.Popen([sys.executable, "-I", "-B", os.path.join(LIB, "boot.py"), "drishti_engine_python.worker", "--engines", engines],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=(None if os.environ.get("WIRE_STDERR") else subprocess.DEVNULL), env=env, cwd=str(tmp_path))
         self.ready = self.read()
         self.n = 0

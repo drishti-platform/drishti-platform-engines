@@ -21,7 +21,7 @@ import socket
 import subprocess
 import time
 
-from engine_python import ComputeError, Engine, Result, register_cache
+from drishti_engine_python import ComputeError, Engine, Result, register_cache
 
 # module-level state a request sets; the next request must not see it (fork: a fresh child; warm: cleared as a registered cache)
 LEAK = register_cache({"value": None})

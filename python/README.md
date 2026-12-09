@@ -5,7 +5,7 @@ summary: "The platform python engine (EN-54): one engine on one process pool for
 status: 0.1.0, built in the Java reactor; passes its kit and the repository guards
 modules:
   - "engine (ONE JAR: descriptor, worker package, pool and binding, registered PythonEngine)"
-  - "worker (Python package engine_python, tests)"
+  - "worker (Python package drishti_engine_python, tests)"
 lifecycle: init(EngineContext), start() pool up, suspend() no new work, resume() cheap, shutdown() idempotent, no process left
 ---
 

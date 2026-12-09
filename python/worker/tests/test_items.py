@@ -12,7 +12,7 @@
 #
 # See the LICENSE file in the root of this repository for the full terms.
 
-"""The one Python runtime (the python engine specification): ``engine_python.items`` in a real worker of the strict sandbox (a
+"""The one Python runtime (the python engine specification): ``drishti_engine_python.items`` in a real worker of the strict sandbox (a
 network namespace, Landlock per request), driven over its protocol as the server's pool drives it. Every interface answers; a failure of the
 author's code is an answer with its own traceback; the sandbox refuses the network, files outside the request's folder (also from C++ code), other
 packages and processes; a limit stops a request alone. Linux with Landlock only (the strict sandbox's platform); elsewhere the tests skip."""
@@ -30,7 +30,7 @@ pa = pytest.importorskip("pyarrow")
 pytest.importorskip("pandas")
 
 import guard  # noqa: E402  (the supervisor's, on the path first)
-from engine_python import items  # noqa: E402
+from drishti_engine_python import items  # noqa: E402
 
 STRICT = guard.strict_unavailable("fork") is None
 pytestmark = pytest.mark.skipif(not STRICT, reason="the strict sandbox needs Linux with Landlock: " + str(guard.strict_unavailable("fork")))
@@ -51,13 +51,13 @@ class Strict:
     """A worker of the pool ``python``: the items engine, fork mode, strict isolation, behind the supervisor's channel."""
 
     def __init__(self, tmp_path, mode="fork", isolate="strict"):
-        self.host = wire.Host(tmp_path, "engine_python.items:ItemsEngine", mode=mode, isolation=isolate, memory=8 << 30, cpu_seconds=60)
+        self.host = wire.Host(tmp_path, "drishti_engine_python.items:ItemsEngine", mode=mode, isolation=isolate, memory=8 << 30, cpu_seconds=60)
         self.tmp = tmp_path
         self.p = self.host.p
         self.ready = self.host.ready_words()
 
     def call(self, kind="run", files=None, **params):
-        out = self.host.run(kind, "engine_python.items:ItemsEngine", files=files, **params)
+        out = self.host.run(kind, "drishti_engine_python.items:ItemsEngine", files=files, **params)
         if "result" in out:
             out["result"] = dict(out["result"], type="result")
         return out

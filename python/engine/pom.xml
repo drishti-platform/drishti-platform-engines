@@ -27,7 +27,7 @@
       <resource>
         <directory>../worker/src</directory>
         <targetPath>engine-python-worker</targetPath>
-        <includes><include>engine_python/**/*.py</include></includes>
+        <includes><include>drishti_engine_python/**/*.py</include></includes>
       </resource>
     </resources>
     <plugins>

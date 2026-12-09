@@ -33,7 +33,7 @@ only, already ruled and masked), ``merge(a, b)`` and ``finish(state)``, decorate
 ``batch[name]`` is a pyarrow array; ``batch.numpy(name)`` and ``batch.list(name)`` give the other forms. A state is numbers, texts, lists, dicts and numpy arrays; it is serialised by the worker
 (JSON, exact for floats) and travels to the host, across nodes and into the cache.
 
-The worker (``python -I -m engine_python.pivot_fn``) is one process of the host's ``pivot-fn`` pool. It reads length-prefixed frames
+The worker (``python -I -m drishti_engine_python.pivot_fn``) is one process of the host's ``pivot-fn`` pool. It reads length-prefixed frames
 on standard input and writes them on its protocol channel (the original standard output): a JSON header, then a body (Arrow IPC stream
 bytes for a batch, state bytes). Batches arrive in memory, never as files. The sandbox: no network, no processes, no writes at all, no
 reads outside the Python installation and the SDK, imports from an allow-list only; ``exec``, ``eval``, ``compile`` and ``open`` are not
@@ -376,7 +376,7 @@ def _alias():
 
 def main(argv=None) -> int:
     import argparse  # noqa: WPS433
-    p = argparse.ArgumentParser(prog="engine_python.pivot_fn")
+    p = argparse.ArgumentParser(prog="drishti_engine_python.pivot_fn")
     p.add_argument("--memory", type=int, default=0, help="bytes for the process (0: no limit)")
     args = p.parse_args(argv)
     _alias()

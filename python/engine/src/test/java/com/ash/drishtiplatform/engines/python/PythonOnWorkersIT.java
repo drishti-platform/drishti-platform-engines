@@ -44,13 +44,13 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class PythonOnWorkersIT {
 
-    private static final String SAMPLE = "engine_python.samples.vectors:VectorEngine";
+    private static final String SAMPLE = "drishti_engine_python.samples.vectors:VectorEngine";
     private static final String SLOW = "slow_engine:Slow";
     private static final String SLOW_PY = """
             import os
             import time
 
-            from engine_python import Engine, Result
+            from drishti_engine_python import Engine, Result
 
 
             class Slow(Engine):
@@ -185,7 +185,7 @@ class PythonOnWorkersIT {
         long until = System.nanoTime() + Duration.ofSeconds(30).toNanos();
         while (System.nanoTime() < until) {
             for (ProcessHandle h : ProcessHandle.current().children().toList()) {
-                if (h.info().arguments().map(a -> List.of(a).contains("engine_python.worker")).orElse(false)
+                if (h.info().arguments().map(a -> List.of(a).contains("drishti_engine_python.worker")).orElse(false)
                         && h.info().startInstant().map(t -> !t.isBefore(since)).orElse(false)) {
                     Thread.sleep(500);                                               // the call is in flight once the worker has said ready
                     return h.pid();

@@ -28,7 +28,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The worker package ({@code engine_python}, pure Python) carried in the engine JAR's resources and extracted to
+ * The worker package ({@code drishti_engine_python}, pure Python) carried in the engine JAR's resources and extracted to
  * {@code <work>/sdk/<hash>/}, once per content: the same package is reused, a new one gets a new folder, and the folder is made
  * read-only. Workers find it on their module path. Nothing is written to the machine's temporary folder, nothing is fetched.
  */
@@ -36,16 +36,16 @@ final class Sdk {
 
     /** The package's files, relative to the resource folder {@value #RESOURCES} (a test checks the list against the sources). */
     static final List<String> FILES = List.of(
-            "engine_python/__init__.py",
-            "engine_python/frames.py",
-            "engine_python/contract.py",
-            "engine_python/engine.py",
-            "engine_python/items.py",
-            "engine_python/pivot_fn.py",
-            "engine_python/worker.py",
-            "engine_python/samples/__init__.py",
-            "engine_python/samples/vectors.py",
-            "engine_python/samples/paths.py");
+            "drishti_engine_python/__init__.py",
+            "drishti_engine_python/frames.py",
+            "drishti_engine_python/contract.py",
+            "drishti_engine_python/engine.py",
+            "drishti_engine_python/items.py",
+            "drishti_engine_python/pivot_fn.py",
+            "drishti_engine_python/worker.py",
+            "drishti_engine_python/samples/__init__.py",
+            "drishti_engine_python/samples/vectors.py",
+            "drishti_engine_python/samples/paths.py");
 
     static final String RESOURCES = "engine-python-worker/";
 
@@ -70,7 +70,7 @@ final class Sdk {
         }
         String hash = Canonical.sha384(all.toString().getBytes(StandardCharsets.UTF_8)).substring(0, 16);
         Path dir = sdkRoot.resolve(hash);
-        if (Files.isDirectory(dir.resolve("engine_python"))) {
+        if (Files.isDirectory(dir.resolve("drishti_engine_python"))) {
             return dir;
         }
         try {

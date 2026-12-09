@@ -14,7 +14,7 @@
 
 """The ``python`` engine (EN-54): one engine, one pool, for every piece of Python code people write and an administrator approved.
 
-The descriptor names this class (``worker: python:engine_python.engine:PythonEngine``); the pool manager (the Java side) starts the
+The descriptor names this class (``worker: python:drishti_engine_python.engine:PythonEngine``); the pool manager (the Java side) starts the
 workers, hands the rows over as Arrow files, enforces the wall time and cancels. The code itself is an INPUT of the engine, never
 configuration: each request carries one approved code item (name, version, hash, text, interface, entry, packages), and the worker
 refuses it when the text does not hash to the approved hash. What the code returns is shaped into the rows of the output asked.
