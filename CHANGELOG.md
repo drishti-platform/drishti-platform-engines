@@ -1,6 +1,12 @@
 <!-- Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Drishti Engines. Proprietary: see LICENSE. -->
 # Changelog
 
+## Unreleased (i10 W5.5)
+
+* `AggregateStateCompatTest` (the one test of the frozen aggregate state bytes) is re-homed here from the framework's retired pivot module; it reads `src/test/resources/aggregate-states.txt`.
+* `ServicesFileNamesResolveTest` (guards) also fails a provider line of a `META-INF/services` file that names no class.
+* `tools/query_cases.py` is retired (it read the framework's old module); the formula-parity corpus has one home, `java/engine-analytics/src/test/resources/formula-parity/`, which the framework's answer harness reads through `drishti.engines.home`.
+
 ## Unreleased (i10 W5.2, W5 step 11)
 
 * **`AnalyticsEngine`** (`engine-analytics`, id `analytics`): the pivot engine as an engine by contract over `PivotCore`, outputs `cells`, `members`, `changes` and `rows`, `explain` and `workbook`. Its descriptor and codes are now resources (`META-INF/drishti-engine/analytics.engine.yaml`, `analytics.codes.yaml`; the id was `query`), registered by `META-INF/services/com.ash.drishtiplatform.api.engine.Engine`, hosted from the class path (one copy of the classes; the same id in `lib/engines` is refused, `ENG-1006`). `docs/QUERY_ENGINE.md` describes it. The guards `ServicesFileNamesResolveTest` (every services file name is a real type) is added.

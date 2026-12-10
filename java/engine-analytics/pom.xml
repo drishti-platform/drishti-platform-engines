@@ -23,7 +23,7 @@
   </parent>
   <artifactId>engine-analytics</artifactId>
   <name>Drishti Engines: engine-analytics</name>
-  <description>The analytics engine: Drishti's pivot engine (formerly the framework's drishti-bicompute) as plain Java, no Spring. The pivot model, the provider SPI and the aggregation-function SPI, the built-in functions, partial states merged in a fixed order, the partial-state cache, the GROUPING SETS compiler and the DuckDB tabular provider, and the exports. In i10 it is a library the analytics host calls in process (one copy, on the class path, never in lib/engines); it is also an engine (id analytics, AnalyticsEngine) registered from the class path through META-INF/services, which the engine host hosts and which it refuses in lib/engines. The kit corpus of the retired engine-query waits under tck/.</description>
+  <description>The analytics engine: Drishti's pivot engine as plain Java, no Spring. The pivot model, the provider SPI and the aggregation-function SPI, the built-in functions, partial states merged in a fixed order, the partial-state cache, the GROUPING SETS compiler and the DuckDB tabular provider, and the exports. In i10 it is a library the analytics host calls in process (one copy, on the class path, never in lib/engines); it is also an engine (id analytics, AnalyticsEngine) registered from the class path through META-INF/services, which the engine host hosts and which it refuses in lib/engines. The kit corpus of the retired engine-query waits under tck/.</description>
   <properties>
     <automatic.module.name>com.ash.drishtiplatform.engines.analytics</automatic.module.name>
   </properties>

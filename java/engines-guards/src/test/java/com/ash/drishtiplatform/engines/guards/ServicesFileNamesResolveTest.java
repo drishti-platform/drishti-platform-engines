@@ -30,7 +30,8 @@ import org.junit.jupiter.api.Test;
 /**
  * The name of every {@code META-INF/services} file in the main and test resources of this repository is the name of a real interface or
  * class: one a source of the repository declares, or one on the class path of this build. A name that does not resolve registers nothing,
- * and nothing says so (the wave-0 rename doubled {@code api} in such names and the providers silently never registered).
+ * and nothing says so (the wave-0 rename doubled {@code api} in such names and the providers silently never registered). Every provider line
+ * of such a file must name a class too.
  */
 class ServicesFileNamesResolveTest {
 
@@ -74,7 +75,7 @@ class ServicesFileNamesResolveTest {
     }
 
     @Test
-    void everyServicesFileIsNamedAfterARealType() {
+    void everyServicesFileIsNamedAfterARealType() throws java.io.IOException {
         List<Path> files = serviceFiles();
         assertTrue(!files.isEmpty(), "the services files are found");
         Set<String> declared = declared();
@@ -83,6 +84,12 @@ class ServicesFileNamesResolveTest {
             String name = f.getFileName().toString();
             if (!resolves(name, declared)) {
                 out.add(Repo.rel(f) + ": " + name + " is no class or interface (a doubled or stale package in the file name registers nothing, silently)");
+            }
+            for (String line : Files.readAllLines(f)) {
+                String provider = line.contains("#") ? line.substring(0, line.indexOf('#')).trim() : line.trim();
+                if (!provider.isEmpty() && !resolves(provider, declared)) {
+                    out.add(Repo.rel(f) + ": the provider " + provider + " is no class");
+                }
             }
         }
         assertEquals(List.of(), out);

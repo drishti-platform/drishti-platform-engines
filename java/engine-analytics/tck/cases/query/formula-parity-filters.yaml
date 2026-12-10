@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Drishti Engines. Proprietary: see LICENSE.
-# Written by tools/query_cases.py from Drishti's formula-parity corpus and answers.json (PivotFormulaParityTest): do not edit.
+# From the formula-parity corpus and answers.json of PivotFormulaParityTest (src/test/resources/formula-parity).
 suite: query/formula-parity-filters
 engine: query
 since: "0.1"

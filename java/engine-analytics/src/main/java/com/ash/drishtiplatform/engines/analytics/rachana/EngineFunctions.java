@@ -38,7 +38,7 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class EngineFunctions implements FunctionProvider {
 
     /** Who provides, as the catalogue and a refusal name it. */
-    public static final String SOURCE = "the pivot engine (drishti-bicompute)";
+    public static final String SOURCE = "the pivot engine (engine-analytics)";
 
     private static final AtomicReference<FigureSource> FIGURES = new AtomicReference<>();
 

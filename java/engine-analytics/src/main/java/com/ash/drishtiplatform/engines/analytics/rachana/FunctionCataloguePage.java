@@ -28,7 +28,7 @@ import java.util.Map;
  * The one function catalogue page (Help → Functions; docs/architecture/ARCHITECTURE.md section 5), generated from the two registries: Rachana's function
  * table (the instance catalogue of {@code DrishtiRachana}: Core and every provider) and the pivot engine's functions registered into it ({@link EngineFunctions}). Written to
  * {@code docs/guides/FUNCTIONS.md}; {@code FunctionCataloguePageTest} fails when the committed page differs from what the registries
- * give (regenerate it with {@code -Ddrishti.functions.write=true} on that test, or by running this class with the file's path), and
+ * give (regenerate it with {@code -Ddrishti.functions.write=true} on that test, in the framework's {@code kernel/drishti-server}: the host's function table is the input), and
  * when a function is missing from FUNCTION_CATALOGUE.md, the reviewed catalogue with each function's example and Excel and SAS names.
  */
 public final class FunctionCataloguePage {
@@ -66,7 +66,7 @@ public final class FunctionCataloguePage {
                 .append("Each function's example, its Excel and SAS equivalents and its rules are in ")
                 .append("[FUNCTION_CATALOGUE.md](../architecture/FUNCTION_CATALOGUE.md); the grammar is in ")
                 .append("[RACHANA_REFERENCE.md](RACHANA_REFERENCE.md#functions).*\n\n");
-        b.append("**Runs:** **R** Rachana (a scalar, one value from values); **E** the pivot engine (`drishti-bicompute`), the same ")
+        b.append("**Runs:** **R** Rachana (a scalar, one value from values); **E** the pivot engine (`engine-analytics`), the same ")
                 .append("implementation a pivot cell runs. Where the engine is not on the class path an **E** function is refused with ")
                 .append("the reason, never computed another way. **Form:** *mergeable* (a total combines partial results exactly), ")
                 .append("*holistic* (it needs the values), *measure* (a figure from its own engine, never summed).\n\n");

@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
- * The analytics engine (the pivot engine copied from the framework's drishti-bicompute) is bound by the engine guards that hold without a
+ * The analytics engine (the pivot engine) is bound by the engine guards that hold without a
  * host's help: it names no host and holds no mutable static state, EXCEPT the classes on {@link #EXEMPT}, each with the release that removes
  * it. The exemptions exist because clearing them means editing threads and connections, which is behaviour: the copy keeps the code as it ran
  * in i9f, and its proof is bit-for-bit against the recording. The list only shrinks: a class not on it, or one whose release has come, fails.
