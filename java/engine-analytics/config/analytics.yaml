@@ -1,0 +1,27 @@
+# Project Drishti · Any data. Any domain. One grammar.
+#
+# Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>.
+# All rights reserved.
+#
+# PROPRIETARY AND CONFIDENTIAL.
+#
+# This file is the confidential and proprietary property of Ashutosh Sinha.
+# Unauthorised copying, use, modification, distribution or disclosure of this
+# file, via any medium, is strictly prohibited except with the express prior
+# written permission of the copyright holder.
+#
+# See the LICENSE file in the root of this repository for the full terms.
+
+# Example of config/engines/analytics.yaml (copy it there to switch the analytics engine on). Every line is commented, so the engine
+# stays OFF by default (no file: ENG-5034). The engine holds the rows of an ask against its slice of the host's memory budget and
+# refuses with ENG-5002, in words, when the slice cannot give them; it never raises the heap.
+#
+# drishti:
+#   engines:
+#     analytics:
+#       enabled: true         # run the analytics engine on this node
+#       limits:
+#         memory-share: 0.02  # its floor: 2% of the heap, always its own
+#         memory-mb: 256      # the ceiling with the loan from the engines pool; an ask whose rows need more is refused (ENG-5002)
+#       options:
+#         max-rows: 2000000   # rows one ask may read; over it QRY-2003; the memory slice usually bites first

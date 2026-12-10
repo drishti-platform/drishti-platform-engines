@@ -32,6 +32,7 @@ import com.ash.drishtiplatform.api.engine.Explanation;
 import com.ash.drishtiplatform.api.engine.Filter;
 import com.ash.drishtiplatform.api.engine.InputTable;
 import com.ash.drishtiplatform.api.engine.Inputs;
+import com.ash.drishtiplatform.api.engine.MemoryBudget;
 import com.ash.drishtiplatform.api.engine.Missing;
 import com.ash.drishtiplatform.api.engine.Request;
 import com.ash.drishtiplatform.api.engine.Session;
@@ -50,6 +51,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.SortedMap;
 import java.util.TreeMap;
 
@@ -69,6 +71,7 @@ final class AnalyticsSession implements Session, Explaining {
     private final AnalyticsEngine.Settings settings;
     private final Snapshot snapshot;
     private final Inputs inputs;
+    private final AtomicLong held = new AtomicLong();
     private volatile boolean closed;
 
     AnalyticsSession(Descriptor descriptor, EngineContext context, EngineMeter meter, AnalyticsEngine.Settings settings, Snapshot snapshot,
@@ -89,11 +92,44 @@ final class AnalyticsSession implements Session, Explaining {
 
     @Override
     public long memoryBytes() {
-        return 0;                                                    // nothing is held between asks
+        return held.get();                                           // the rows of the asks in flight; nothing is kept between asks
+    }
+
+    /** The host-budget hold of one ask's rows: reserved before they are read, released when the ask has its answer. */
+    private final class Hold implements AutoCloseable {
+        private final MemoryBudget.Reservation reservation;
+        private long bytes;
+
+        Hold(MemoryBudget.Reservation reservation, long bytes) {
+            this.reservation = reservation;
+            this.bytes = bytes;
+            held.addAndGet(bytes);
+        }
+
+        /** Keeps the session's figure equal to the reservation; the host refuses (ENG-5002) before the figure moves. */
+        void resize(long to) throws EngineException {
+            reservation.resize(to);
+            held.addAndGet(to - bytes);
+            bytes = to;
+        }
+
+        @Override
+        public void close() {
+            held.addAndGet(-bytes);
+            bytes = 0;
+            reservation.close();
+        }
     }
 
     /** A view read, its pivot engine, and the answer; or the input that is missing. */
-    private record Asked(PivotCore core, PivotView view, Viewer viewer, Missing missing) {}
+    private record Asked(PivotCore core, PivotView view, Viewer viewer, Missing missing, Hold hold) implements AutoCloseable {
+        @Override
+        public void close() {
+            if (hold != null) {
+                hold.close();
+            }
+        }
+    }
 
     @Override
     public Answer ask(Request request, Control control) throws EngineException {
@@ -109,12 +145,13 @@ final class AnalyticsSession implements Session, Explaining {
             switch (output) {
                 case "cells", "members" -> {
                     if (answer == null) {
-                        Asked a = asked(request, view(request.params()), request.outputs());
-                        if (a.missing() != null) {
-                            missing.add(a.missing());
-                            continue;
+                        try (Asked a = asked(request, view(request.params()), request.outputs())) {
+                            if (a.missing() != null) {
+                                missing.add(a.missing());
+                                continue;
+                            }
+                            answer = query(a);
                         }
-                        answer = query(a);
                     }
                     tables.add("cells".equals(output) ? AnswerTables.cells(schema("cells"), answer) : AnswerTables.members(schema("members"), answer));
                 }
@@ -174,12 +211,26 @@ final class AnalyticsSession implements Session, Explaining {
         }
         InputTable t = inputs.table(INPUT, view.source());
         if (!t.present()) {
-            return new Asked(null, view, null, new Missing(INPUT + ":" + view.source(), null, snapshot, List.of(), outputs));
+            return new Asked(null, view, null, new Missing(INPUT + ":" + view.source(), null, snapshot, List.of(), outputs), null);
         }
         Filter f = request.visibility() == null ? null : request.visibility().rows().get(INPUT);
-        RowsProvider provider = TableRows.read(view.source(), t, f == null ? Filter.ALL : f, settings.batchRows(), settings.maxRows());
-        PivotCore core = new PivotCore(List.of(provider), StateCache.none(), settings.pivot());
-        return new Asked(core, view, Viewer.of(request.actor()), null);
+        Hold hold = new Hold(context.memory().reserve(TableRows.BASE_BYTES, "rows of " + view.source()), TableRows.BASE_BYTES);
+        try {
+            RowsProvider provider = TableRows.read(view.source(), t, f == null ? Filter.ALL : f, settings.batchRows(), settings.maxRows(), new MemoryBudget.Reservation() {
+                @Override
+                public void resize(long bytes) throws EngineException {
+                    hold.resize(bytes);
+                }
+
+                @Override
+                public void close() {}
+            });
+            PivotCore core = new PivotCore(List.of(provider), StateCache.none(), settings.pivot());
+            return new Asked(core, view, Viewer.of(request.actor()), null, hold);
+        } catch (EngineException | RuntimeException e) {
+            hold.close();
+            throw e;
+        }
     }
 
     private Map<String, Object> query(Asked a) throws EngineException {
@@ -225,11 +276,13 @@ final class AnalyticsSession implements Session, Explaining {
         v.put("columns", cols);
         v.put("expandTo", Map.of("rows", v.get("expandTo") instanceof Map<?, ?> et && et.get("rows") instanceof Number n ? n : 1, "columns", cols.size()));
         SortedMap<String, Object> p = new TreeMap<>(Map.of("view", v));
-        Asked a = asked(request, v, request.outputs());
-        if (a.missing() != null) {
-            return a.missing();
+        Table here;
+        try (Asked a = asked(request, v, request.outputs())) {
+            if (a.missing() != null) {
+                return a.missing();
+            }
+            here = AnswerTables.cells(schema("cells"), query(a));
         }
-        Table here = AnswerTables.cells(schema("cells"), query(a));
         Map<String, String> dims = new TreeMap<>(snapshot.dimensions());
         dims.put("date", String.valueOf(against));
         var peer = context.peer(Snapshot.of(dims));
@@ -246,14 +299,13 @@ final class AnalyticsSession implements Session, Explaining {
         if (cell == null || String.valueOf(cell).isBlank()) {
             throw new EngineException("QRY-1001", Kind.REFUSED, "the rows output needs the cell whose rows it lists (param cell)");
         }
-        Asked a = asked(request, view(request.params()), request.outputs());
-        if (a.missing() != null) {
-            return a.missing();
-        }
         SortedMap<String, String> coords = AnswerTables.read(String.valueOf(cell));
         int offset = request.param("offset") instanceof Number n ? n.intValue() : 0;
         int limit = request.param("limit") instanceof Number n ? n.intValue() : 1000;
-        try {
+        try (Asked a = asked(request, view(request.params()), request.outputs())) {
+            if (a.missing() != null) {
+                return a.missing();
+            }
             PivotProvider.Rows rows = a.core().drill(a.viewer(), a.view(), coords, offset, limit);
             return AnswerTables.rows(schema("rows"), rows.columns(), rows.rows(), offset);
         } catch (DrishtiException e) {
@@ -267,11 +319,13 @@ final class AnalyticsSession implements Session, Explaining {
         if (!"cells".equals(cell.output()) || !"NUMBER".equals(cell.column()) || cell.key().get("VALUE") == null) {
             throw new EngineException("QRY-3002", Kind.REFUSED, "only NUMBER of cells is explained here");
         }
-        Asked a = asked(request, view(request.params()), List.of("cells"));
-        if (a.missing() != null) {
-            throw new EngineException("QRY-3002", Kind.REFUSED, a.missing().words());
+        Map<String, Object> answer;
+        try (Asked a = asked(request, view(request.params()), List.of("cells"))) {
+            if (a.missing() != null) {
+                throw new EngineException("QRY-3002", Kind.REFUSED, a.missing().words());
+            }
+            answer = query(a);
         }
-        Map<String, Object> answer = query(a);
         Map<String, Map<String, Object>> cells = (Map<String, Map<String, Object>>) answer.get("cells");
         Map<String, Object> found = cells.get(cell.key().get("ROW") + "|" + cell.key().get("COLUMN"));
         String label = cell.key().get("VALUE");
@@ -289,11 +343,13 @@ final class AnalyticsSession implements Session, Explaining {
     @Override
     @SuppressWarnings("unchecked")
     public void workbook(Request request, OutputStream out, Control control) throws EngineException, IOException {
-        Asked a = asked(request, view(request.params()), List.of("cells"));
-        if (a.missing() != null) {
-            throw new EngineException("QRY-3003", Kind.REFUSED, a.missing().words());
+        Map<String, Object> answer;
+        try (Asked a = asked(request, view(request.params()), List.of("cells"))) {
+            if (a.missing() != null) {
+                throw new EngineException("QRY-3003", Kind.REFUSED, a.missing().words());
+            }
+            answer = query(a);
         }
-        Map<String, Object> answer = query(a);
         long cells = ((Map<String, Object>) answer.get("cells")).size();
         if (cells > settings.workbookRows()) {
             throw new EngineException("QRY-3003", Kind.REFUSED, "the workbook would hold " + cells + " cells, more than the limit of " + settings.workbookRows()

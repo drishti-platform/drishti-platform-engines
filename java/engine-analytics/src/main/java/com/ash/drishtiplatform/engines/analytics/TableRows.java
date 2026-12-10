@@ -21,6 +21,7 @@ import com.ash.drishtiplatform.api.engine.EngineException;
 import com.ash.drishtiplatform.api.engine.EngineException.Kind;
 import com.ash.drishtiplatform.api.engine.Filter;
 import com.ash.drishtiplatform.api.engine.InputTable;
+import com.ash.drishtiplatform.api.engine.MemoryBudget;
 import com.ash.drishtiplatform.api.engine.Scan;
 import com.ash.drishtiplatform.engines.analytics.rows.RowsProvider;
 import java.util.ArrayList;
@@ -33,15 +34,29 @@ import java.util.List;
  */
 final class TableRows {
 
+    /** Heap bytes of one cell held in a row array (slot, boxed number or text), a deliberate over-estimate: refusal errs on the safe side. */
+    static final long CELL_BYTES = 56;
+    /** Heap bytes of one row beside its cells (the array header and the list slot). */
+    static final long ROW_BYTES = 40;
+    /** The floor of every hold: the pivot engine's own working state of one ask. */
+    static final long BASE_BYTES = 262_144;
+
     private TableRows() {}
 
-    /** The provider over the table's rows, or an {@code ENG}-free refusal: {@code QRY-2003} when the table holds more than {@code maxRows}. */
-    static RowsProvider read(String source, InputTable table, Filter where, int batchRows, long maxRows) throws EngineException {
+    /** The bytes {@code rows} rows of {@code columns} columns hold on the heap. */
+    static long bytes(long rows, int columns) {
+        return BASE_BYTES + Math.max(rows, 0) * (ROW_BYTES + CELL_BYTES * columns);
+    }
+
+    /** The provider over the table's rows, held in {@code hold} (grown to the rows actually read), or an {@code ENG}-free refusal: {@code QRY-2003} when the table holds more than {@code maxRows}. */
+    static RowsProvider read(String source, InputTable table, Filter where, int batchRows, long maxRows,
+            MemoryBudget.Reservation hold) throws EngineException {
         List<String> names = table.columns().stream().sorted().toList();
         long known = table.rows();
         if (known > maxRows) {
             throw tooMany(source, known, maxRows);
         }
+        hold.resize(bytes(known, names.size()));       // ENG-5002 here, before one row is read, when the slice cannot give it
         List<Object[]> rows = new ArrayList<>();
         boolean[] number = new boolean[names.size()];
         java.util.Arrays.fill(number, true);
@@ -49,6 +64,9 @@ final class TableRows {
             int n = b.rows();
             if (rows.size() + (long) n > maxRows) {
                 throw tooMany(source, rows.size() + (long) n, maxRows);
+            }
+            if (rows.size() + (long) n > Math.max(known, 0)) {
+                hold.resize(bytes(rows.size() + (long) n, names.size()));   // a table of unknown size is accounted as it is read
             }
             String[][] texts = new String[names.size()][];
             double[][] numbers = new double[names.size()][];
