@@ -3,7 +3,7 @@
 
 ## Unreleased (i10 W5.2)
 
-* **`engine-analytics`** (new, `java/engine-analytics`, package `com.ash.drishtiplatform.engines.analytics`): the framework's `drishti-bicompute` copied byte for byte apart from package lines (main, tests, fixtures, the Rachana `FunctionProvider` registration). `ListValues` is inlined into `rows`; `Rollups` replaces a file with `Files.move` (atomic, replace-existing); `FunctionCataloguePage.markdown` takes the catalogue from the host. Takes the framework's exact versions of rachana-core, duckdb_jdbc, jackson and slf4j; DuckDB, jackson and slf4j are provided.
+* **`engine-analytics`** (new, `java/engine-analytics`, package `com.ash.drishtiplatform.engines.analytics`): the framework's `drishti-bicompute` copied byte for byte apart from package lines (main, tests, fixtures, the Rachana `FunctionProvider` registration). `ListValues` is inlined into `rows`; `Rollups` replaces a file with tools-files' `FileReplace.atomically` (atomic, retried on Windows; the host checks `Roots.guardWrite` before it hands the engine a rollup folder); `FunctionCataloguePage.markdown` takes the catalogue from the host. Takes the framework's exact versions of rachana-core, duckdb_jdbc, jackson and slf4j; DuckDB, jackson and slf4j are provided.
 * **`engine-query` is folded in and retired**: its never-built planner (plan, exec, expr, out, session, engine, tests) is deleted; its descriptor, codes and kit corpus move to `engine-analytics/descriptor` and `engine-analytics/tck`.
 * `AnalyticsEngineTest` (guards): no host named, no mutable statics, except the named exemptions each with its removal release.
 

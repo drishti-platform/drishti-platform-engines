@@ -304,7 +304,7 @@ public final class Rollups {
             Files.createDirectories(f.getParent());
             Path tmp = f.resolveSibling(f.getFileName() + ".part");
             Files.write(tmp, r.encode());
-            java.nio.file.Files.move(tmp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            com.ash.drishtiplatform.tools.files.FileReplace.atomically(tmp, f);   // atomic, and retried on Windows; the host checks Roots.guardWrite before it hands a path in
         } catch (IOException e) {
             LOG.warn("pivot rollup {} not saved: {}", r.def.id(), e.getMessage());
         }
