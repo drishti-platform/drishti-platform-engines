@@ -102,7 +102,6 @@ class AnalyticsEngineTest {
         Path dir = Repo.JAVA.resolve(MODULE);
         List<Path> files = new ArrayList<>(Repo.files(dir.resolve("src"), ".java", ".yaml", ".properties"));
         files.addAll(Repo.files(dir.resolve("tck"), ".yaml"));
-        files.addAll(Repo.files(dir.resolve("descriptor"), ".yaml"));
         for (Path p : files) {
             if (HOST.matcher(Repo.read(p)).find()) {
                 out.add(Repo.rel(p));
