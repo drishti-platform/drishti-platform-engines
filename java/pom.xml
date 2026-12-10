@@ -23,10 +23,10 @@
   <name>Drishti Engines (reactor)</name>
 
   <modules>
+    <module>engine-analytics</module>
     <module>engine-capacity</module>
     <module>engine-genomics-workbench</module>
     <module>engine-indicators</module>
-    <module>engine-query</module>
     <module>../python</module>
     <module>engines-guards</module>
   </modules>
@@ -40,6 +40,14 @@
     <engine.kit.version>1.0.0-SNAPSHOT</engine.kit.version>
     <engine.api.built>0.1.3</engine.api.built>
     <drishti.tools.version>1.1.0</drishti.tools.version>
+    <!-- engine-analytics runs inside the framework's process: the EXACT versions the framework pins (its pom: drishti.rachana.version, duckdb.version, and
+         the Spring Boot BOM's jackson and slf4j); a difference here is a difference in bits, so the two are changed together -->
+    <drishti.api.version>1.0.0-SNAPSHOT</drishti.api.version>
+    <drishti.rachana.version>1.6.1</drishti.rachana.version>
+    <duckdb.version>1.5.6.0</duckdb.version>
+    <jackson.version>2.21.4</jackson.version>
+    <slf4j.version>2.0.17</slf4j.version>
+    <logback.version>1.5.34</logback.version>
     <junit.version>5.12.2</junit.version>
     <assertj.version>3.27.7</assertj.version>
     <engine.test.forks>2</engine.test.forks>
@@ -52,6 +60,15 @@
       <dependency><groupId>com.ash.drishtiplatform.api.engine</groupId><artifactId>engine-tck</artifactId><version>${engine.kit.version}</version></dependency>
       <dependency><groupId>com.ash.drishtiplatform.api.engine</groupId><artifactId>engine-cli</artifactId><version>${engine.kit.version}</version></dependency>
       <dependency><groupId>com.ash.drishtiplatform.tools</groupId><artifactId>tools-bom</artifactId><version>${drishti.tools.version}</version><type>pom</type><scope>import</scope></dependency>
+      <dependency><groupId>com.ash.drishtiplatform.api</groupId><artifactId>drishti-plugin-api</artifactId><version>${drishti.api.version}</version></dependency>
+      <dependency><groupId>com.ash.drishtiplatform.api</groupId><artifactId>drishti-kernel-api</artifactId><version>${drishti.api.version}</version></dependency>
+      <dependency><groupId>com.ash.drishtiplatform.api</groupId><artifactId>drishti-analytics-api</artifactId><version>${drishti.api.version}</version></dependency>
+      <dependency><groupId>com.ash.drishtiplatform.rachana</groupId><artifactId>rachana-core</artifactId><version>${drishti.rachana.version}</version></dependency>
+      <dependency><groupId>org.duckdb</groupId><artifactId>duckdb_jdbc</artifactId><version>${duckdb.version}</version></dependency>
+      <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><version>${jackson.version}</version></dependency>
+      <dependency><groupId>com.fasterxml.jackson.dataformat</groupId><artifactId>jackson-dataformat-yaml</artifactId><version>${jackson.version}</version></dependency>
+      <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId><version>${slf4j.version}</version></dependency>
+      <dependency><groupId>ch.qos.logback</groupId><artifactId>logback-classic</artifactId><version>${logback.version}</version></dependency>
       <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>${junit.version}</version></dependency>
       <dependency><groupId>org.assertj</groupId><artifactId>assertj-core</artifactId><version>${assertj.version}</version></dependency>
     </dependencies>

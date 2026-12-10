@@ -36,5 +36,6 @@
     <dependency><groupId>com.ash.drishtiplatform.engines</groupId><artifactId>engine-capacity</artifactId><version>${project.version}</version><scope>test</scope></dependency>
     <dependency><groupId>com.ash.drishtiplatform.engines</groupId><artifactId>engine-genomics-workbench</artifactId><version>${project.version}</version><scope>test</scope></dependency>
     <dependency><groupId>com.ash.drishtiplatform.engines</groupId><artifactId>engine-indicators</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+    <dependency><groupId>com.ash.drishtiplatform.engines</groupId><artifactId>engine-analytics</artifactId><version>${project.version}</version><scope>test</scope></dependency>
   </dependencies>
 </project>

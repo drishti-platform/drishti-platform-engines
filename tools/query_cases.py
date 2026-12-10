@@ -4,7 +4,7 @@
 
 Drishti's PivotFormulaParityTest asks every formula of formula-parity/corpus.yaml as one view (rows REGION, columns DESK, every cell and
 total) over PivotFixture's seeded trades table (3,000 rows from java.util.Random(42)), and compares with answers.json, recorded on the
-old parser. This tool copies corpus.yaml and answers.json beside the cases (java/engine-query/tck/parity/formula-parity/), writes the
+old parser. This tool copies corpus.yaml and answers.json beside the cases (java/engine-analytics/tck/parity/formula-parity/), writes the
 fixture's rows with a port of java.util.Random, and writes one kit case per formula whose expected cells are the recorded ones (the SQL
 path's, DuckDB's: compared under the NUMBER column's relative:1e-12).
 
@@ -23,7 +23,7 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MODULE = ROOT / "java" / "engine-query"
+MODULE = ROOT / "java" / "engine-analytics"
 PARITY = MODULE / "tck" / "parity" / "formula-parity"
 CASES = MODULE / "tck" / "cases" / "query"
 SOURCE = "compute/drishti-bicompute/src/test/resources/formula-parity"

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Drishti Engines · the first-party platform engines.
+
+  Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>.
+  All rights reserved.
+
+  PROPRIETARY AND CONFIDENTIAL.
+
+  This file is the confidential and proprietary property of Ashutosh Sinha.
+  Unauthorised copying, use, modification, distribution or disclosure of this
+  file, via any medium, is strictly prohibited except with the express prior
+  written permission of the copyright holder.
+
+  See the LICENSE file in the root of this repository for the full terms.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.ash.drishtiplatform.engines</groupId>
+    <artifactId>engines-parent</artifactId>
+    <version>0.1.0</version>
+  </parent>
+  <artifactId>engine-analytics</artifactId>
+  <name>Drishti Engines: engine-analytics</name>
+  <description>The analytics engine: Drishti's pivot engine (formerly the framework's drishti-bicompute) as plain Java, no Spring. The pivot model, the provider SPI and the aggregation-function SPI, the built-in functions, partial states merged in a fixed order, the partial-state cache, the GROUPING SETS compiler and the DuckDB tabular provider, and the exports. In i10 it is a library the analytics host calls in process (one copy, on the class path, never in lib/engines); its Engine registration (id analytics) is added in W5.3 step 11. The descriptor, codes and kit corpus of the retired engine-query wait under descriptor/ and tck/.</description>
+  <properties>
+    <automatic.module.name>com.ash.drishtiplatform.engines.analytics</automatic.module.name>
+  </properties>
+  <dependencies>
+    <dependency><groupId>com.ash.drishtiplatform.tools</groupId><artifactId>tools-csv</artifactId></dependency>
+    <dependency><groupId>com.ash.drishtiplatform.tools</groupId><artifactId>tools-codec</artifactId></dependency>
+    <dependency><groupId>com.ash.drishtiplatform.tools</groupId><artifactId>tools-xlsx</artifactId></dependency>
+    <dependency><groupId>com.ash.drishtiplatform.api</groupId><artifactId>drishti-kernel-api</artifactId></dependency>
+    <dependency><groupId>com.ash.drishtiplatform.api</groupId><artifactId>drishti-analytics-api</artifactId></dependency>
+    <dependency><groupId>com.ash.drishtiplatform.api</groupId><artifactId>drishti-plugin-api</artifactId></dependency>
+    <!-- Rachana's grammar: the engine registers every aggregate into its function table (one direction: Rachana never depends on the engine) -->
+    <dependency><groupId>com.ash.drishtiplatform.rachana</groupId><artifactId>rachana-core</artifactId></dependency>
+    <!-- the host's DuckDB (the analytics host and the server carry it) -->
+    <dependency><groupId>org.duckdb</groupId><artifactId>duckdb_jdbc</artifactId><scope>provided</scope></dependency>
+    <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><scope>provided</scope></dependency>
+    <dependency><groupId>com.fasterxml.jackson.dataformat</groupId><artifactId>jackson-dataformat-yaml</artifactId><scope>provided</scope></dependency>
+    <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId><scope>provided</scope></dependency>
+    <dependency><groupId>ch.qos.logback</groupId><artifactId>logback-classic</artifactId><scope>test</scope></dependency>
+  </dependencies>
+</project>

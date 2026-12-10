@@ -1,6 +1,12 @@
 <!-- Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Drishti Engines. Proprietary: see LICENSE. -->
 # Changelog
 
+## Unreleased (i10 W5.2)
+
+* **`engine-analytics`** (new, `java/engine-analytics`, package `com.ash.drishtiplatform.engines.analytics`): the framework's `drishti-bicompute` copied byte for byte apart from package lines (main, tests, fixtures, the Rachana `FunctionProvider` registration). `ListValues` is inlined into `rows`; `Rollups` replaces a file with `Files.move` (atomic, replace-existing); `FunctionCataloguePage.markdown` takes the catalogue from the host. Takes the framework's exact versions of rachana-core, duckdb_jdbc, jackson and slf4j; DuckDB, jackson and slf4j are provided.
+* **`engine-query` is folded in and retired**: its never-built planner (plan, exec, expr, out, session, engine, tests) is deleted; its descriptor, codes and kit corpus move to `engine-analytics/descriptor` and `engine-analytics/tck`.
+* `AnalyticsEngineTest` (guards): no host named, no mutable statics, except the named exemptions each with its removal release.
+
 ## 0.1.0 (2026-12-03)
 
 First release: five engines (capacity, indicators, genomics-workbench, query, python) on drishti-engine 0.1.3. Proven on the final pins: whole reactor `clean install` green with `PythonKitIT` passing, worker pytest green, repository guards green, and the engine-tck 0.1.3 CLI kit on the packaged python JAR (27 cases, 0 Arrow entries).

@@ -40,7 +40,6 @@ class EnginesOnTheBaseTest {
         out.add(Repo.JAVA.resolve("engine-capacity/src/main/java/com/ash/drishtiplatform/engines/capacity/CapacityEngine.java"));
         out.add(Repo.JAVA.resolve("engine-genomics-workbench/src/main/java/com/ash/drishtiplatform/engines/genomics/GenomicsEngine.java"));
         out.add(Repo.JAVA.resolve("engine-indicators/src/main/java/com/ash/drishtiplatform/engines/indicators/IndicatorsEngine.java"));
-        out.add(Repo.JAVA.resolve("engine-query/src/main/java/com/ash/drishtiplatform/engines/query/QueryEngine.java"));
         out.add(Repo.ROOT.resolve("python/engine/src/main/java/com/ash/drishtiplatform/engines/python/PythonBinding.java"));
         out.add(Repo.ROOT.resolve("python/engine/src/main/java/com/ash/drishtiplatform/engines/python/PythonEngine.java"));
         return out;
