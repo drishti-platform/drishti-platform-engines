@@ -1,7 +1,9 @@
 <!-- Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Drishti Engines. Proprietary: see LICENSE. -->
 # Changelog
 
-## Unreleased (i10 W5.2)
+## Unreleased (i10 W5.2, W5 step 11)
+
+* **`AnalyticsEngine`** (`engine-analytics`, id `analytics`): the pivot engine as an engine by contract over `PivotCore`, outputs `cells`, `members`, `changes` and `rows`, `explain` and `workbook`. Its descriptor and codes are now resources (`META-INF/drishti-engine/analytics.engine.yaml`, `analytics.codes.yaml`; the id was `query`), registered by `META-INF/services/com.ash.drishtiplatform.api.engine.Engine`, hosted from the class path (one copy of the classes; the same id in `lib/engines` is refused, `ENG-1006`). `docs/QUERY_ENGINE.md` describes it. The guards `ServicesFileNamesResolveTest` (every services file name is a real type) is added.
 
 * **`engine-analytics`** (new, `java/engine-analytics`, package `com.ash.drishtiplatform.engines.analytics`): the framework's `drishti-bicompute` copied byte for byte apart from package lines (main, tests, fixtures, the Rachana `FunctionProvider` registration). `ListValues` is inlined into `rows`; `Rollups` replaces a file with tools-files' `FileReplace.atomically` (atomic, retried on Windows; the host checks `Roots.guardWrite` before it hands the engine a rollup folder); `FunctionCataloguePage.markdown` takes the catalogue from the host. Takes the framework's exact versions of rachana-core, duckdb_jdbc, jackson and slf4j; DuckDB, jackson and slf4j are provided.
 * **`engine-query` is folded in and retired**: its never-built planner (plan, exec, expr, out, session, engine, tests) is deleted; its descriptor, codes and kit corpus move to `engine-analytics/descriptor` and `engine-analytics/tck`.

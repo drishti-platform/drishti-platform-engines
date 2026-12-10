@@ -1,0 +1,26 @@
+# Drishti Engines · first-party engines by contract.
+#
+# Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>.
+# All rights reserved.
+#
+# PROPRIETARY AND CONFIDENTIAL.
+#
+# This file is the confidential and proprietary property of Ashutosh Sinha.
+# Unauthorised copying, use, modification, distribution or disclosure of this
+# file, via any medium, is strictly prohibited except with the express prior
+# written permission of the copyright holder.
+#
+# See the LICENSE file in the root of this repository for the full terms.
+codes:
+  - { code: QRY-1001, kind: REFUSED, meaning: "A request gives no view, or a cell, split or date that the output needs is missing." }
+  - { code: QRY-1003, kind: REFUSED, meaning: "A view or a formula does not read: the words say where." }
+  - { code: QRY-1004, kind: REFUSED, meaning: "A function is not known, or an aggregate is used where it cannot be (inside an aggregate, or a non-aggregate where one is needed)." }
+  - { code: QRY-1005, kind: REFUSED, meaning: "A measure names itself, directly or through others, two values are called the same, or the split of changes is already on an axis." }
+  - { code: QRY-1006, kind: NOT_PERMITTED, meaning: "The caller may not see a figure the view asks for (a masked field)." }
+  - { code: QRY-2001, kind: LIMIT, meaning: "The answer would have more cells than the limit allows." }
+  - { code: QRY-2002, kind: LIMIT, meaning: "The answer would have more cells of holistic measures (median, percentile) than the limit allows." }
+  - { code: QRY-2003, kind: LIMIT, meaning: "The table has more rows than one request reads." }
+  - { code: QRY-3002, kind: REFUSED, meaning: "Only the NUMBER of a cell of the cells output is explained; the cell asked is not that or is not in the answer." }
+  - { code: QRY-3003, kind: REFUSED, meaning: "The workbook would hold more rows than the limit allows, or its table is not there." }
+  - { code: QRY-3004, kind: UNAVAILABLE, meaning: "Changes was asked and the host offers no answer of this engine at the other date." }
+  - { code: QRY-4001, kind: REFUSED, meaning: "The member rows of a cell were asked and the cell cannot list them: it is not in the view, or it is an Others member." }

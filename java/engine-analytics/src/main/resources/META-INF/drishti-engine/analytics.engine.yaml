@@ -1,21 +1,18 @@
 # Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Drishti Engines. Proprietary: see LICENSE.
 #
-# The query engine (EN-51): Drishti's pivot core and its BI query engine folded into one engine; derived kinds are its declarations.
-# The E0 paper-review object of EN-53, beside docs/QUERY_ENGINE.md (the design in words and the open points). Draft 1, 2026-11-22.
-#
-# One open input (every table the request's document names, read as the caller), three document parameters (a pivot view, a model
-# query, a derived-kind declaration) that the engine reads into one plan, two tidy outputs (cells and axis members) whose schema does
-# not depend on the question, one output that compares two snapshots (why a cell moved). Grouping is pushed to the host's executor
-# through the grouped scan when the host offers it; the option exact-path never uses it.
+# The analytics engine: Drishti's pivot engine (PivotCore) as an engine by contract. One open input (every table the request's view names,
+# read as the caller), one document parameter (a pivot view, the JSON a saved Drishti view already is), four tidy outputs whose schema does
+# not depend on the question: the cells, the axis members, why the cells moved between two dates, and the member rows of one cell.
+# Every figure is the pivot engine's own: partial states merged in a fixed order, the same built-in functions, the same Rachana-EL formulas.
 engine: 1
-id: query
+id: analytics
 version: 0.1.0
-title: Query
+title: Analytics
 about: >-
-  Pivot views, model queries and derived-kind declarations over tables the request names, read as the caller: cells with subtotals
-  and totals, measures and formulas, calc, share_of, time windows, calculation groups, show-as, top N with Others, sorting, money
-  conversion at given rates. Grouping and the mergeable aggregates (sum, count, min, max) are pushed to the source when the host offers
-  a grouped scan; holistic functions and expression keys are computed from a scan. Every figure is explained from its own formula.
+  Pivot views over tables the request names, read as the caller: cells with subtotals and totals, measures and formulas, show-as, top N
+  with Others, sorting, filters, date grains and money conversion at given rates. Every figure is made by the pivot engine's own
+  aggregation functions from the rows the caller may read, merged in a fixed order, so it is the same wherever and however the rows
+  arrive; every figure is explained from its own cell.
 publisher: { id: com.ash.drishtiplatform.engines, name: Drishti Engines }
 product: drishti-platform
 api: "0.1.3"
@@ -28,18 +25,16 @@ inputs:
     open: true
     mode: request
     about: >-
-      Any table the request's document names (a pack's kind, a lake table, a model's table with its relations already joined by the
+      Any table the request's view names (a pack's kind, a lake table, a model's table with its relations already joined by the
       host), resolved in the host's catalogue as the caller: row rules and masks applied before delivery, its columns those the caller
-      may read. A name the document does not hold is refused by the host (ENG-2001); a table the caller may not read is not present.
+      may read. A name the view does not hold is refused by the host (ENG-2001); a table the caller may not read is not present.
 options:
   exact-path:
     type: bool
     default: false
     forces: exact-path
-    label: Force the exact path
-    help: >-
-      Never use a grouped scan: every aggregate is computed from a scan, sums exactly (order-free, rounded once), so NUMBER is the
-      same bits wherever and however the rows arrive.
+    label: Exact path
+    help: This engine has one path (every aggregate is made from the rows, merged in a fixed order); the option changes nothing.
   max-cells:
     type: int
     default: 20000
@@ -52,20 +47,19 @@ options:
     min: 1
     label: Cell budget with a holistic measure
     help: The most cells when a measure is holistic (median, percentile, distinct counts); refused with the count beyond (QRY-2002).
+  max-rows:
+    type: int
+    default: 2000000
+    min: 1
+    label: Row budget
+    help: The most rows of a table one request reads; a bigger table is refused with the count (QRY-2003), never read in part.
   batch-rows:
     type: int
     default: 4096
     min: 1
     max: 1048576
     label: Batch rows
-    help: The batch size asked of the host for scans and grouped scans. It changes no figure.
-  explain-rows:
-    type: int
-    default: 50
-    min: 1
-    max: 10000
-    label: Rows shown per explained aggregate
-    help: An explanation lists at most this many of a cell's rows by value and gives the rest as one subtotal, saying so.
+    help: The batch size asked of the host for scans. It changes no figure.
   workbook-rows:
     type: int
     default: 100000
@@ -77,8 +71,8 @@ params:
     type: document
     label: Pivot view
     help: >-
-      What a pivot asks: a source table, row and column dimensions (a field, a field with a date grain, or a calculation group),
-      values (formulas in Rachana-EL), filters, open nodes, sort, top N, money conversion. A saved Drishti view is valid as it is.
+      What a pivot asks: a source table, row and column dimensions (a field, or a field with a date grain), values (formulas in
+      Rachana-EL), filters, open nodes, sort, top N, subtotals, money conversion. A saved Drishti view is valid as it is.
     schema:
       type: object
       additionalProperties: false
@@ -88,8 +82,8 @@ params:
         source: { type: string, minLength: 1, x-table: tables }
         date: { type: [ string, "null" ], description: "the business date; the host makes it the snapshot, the engine does not read it" }
         asOf: { type: [ string, "null" ] }
-        rows: { type: array, items: { type: string, pattern: "^([A-Za-z_][A-Za-z0-9_.]*(:(year|quarter|month|week|day))?|calc:[A-Za-z][A-Za-z0-9 _-]*)$" } }
-        columns: { type: array, items: { type: string, pattern: "^([A-Za-z_][A-Za-z0-9_.]*(:(year|quarter|month|week|day))?|calc:[A-Za-z][A-Za-z0-9 _-]*)$" } }
+        rows: { type: array, items: { type: string, pattern: "^[A-Za-z_][A-Za-z0-9_.]*(:[A-Za-z0-9_.]+)?$" } }
+        columns: { type: array, items: { type: string, pattern: "^[A-Za-z_][A-Za-z0-9_.]*(:[A-Za-z0-9_.]+)?$" } }
         values:
           type: array
           minItems: 1
@@ -103,7 +97,6 @@ params:
                   measure: { type: string, minLength: 1 }
                   as: { type: string }
                   showAs: { type: string, pattern: "^(pct-grand|pct-row|pct-column|pct-parent-row|rank|ntile:[0-9]+|diff:-?[0-9]+:.+|pct-change:-?[0-9]+:.+)$" }
-        measures: { type: object, additionalProperties: { type: string, minLength: 1 }, description: "named measures a value may name (a model's measures)" }
         filters:
           type: object
           additionalProperties:
@@ -114,7 +107,6 @@ params:
                 properties:
                   in: { type: array, items: { type: [ string, number, boolean, "null" ] } }
                   notIn: { type: array, items: { type: [ string, number, boolean, "null" ] } }
-        where: { type: string, description: "one Rachana-EL condition over a row" }
         expanded:
           type: array
           items:
@@ -143,7 +135,6 @@ params:
             required: [ n ]
             properties: { n: { type: integer, minimum: 1 }, by: { type: string } }
         subtotals: { enum: [ below, above ] }
-        totals: { type: boolean, description: "false: no grand total and no subtotals (a model query's plain rows)" }
         currency:
           type: object
           additionalProperties: false
@@ -154,88 +145,9 @@ params:
             money: { type: array, items: { type: string } }
             rates: { type: object, additionalProperties: { type: number, exclusiveMinimum: 0 } }
             source: { type: string }
-        calc-groups:
-          type: object
-          additionalProperties:
-            type: object
-            additionalProperties: false
-            required: [ items ]
-            properties:
-              precedence: { type: integer }
-              items: { type: object, additionalProperties: { type: string } }
-        calendar:
-          type: object
-          additionalProperties: false
-          properties:
-            holidays: { type: array, items: { type: string, format: date } }
-            fiscal-year-start: { type: integer, minimum: 1, maximum: 12 }
-        limit: { type: integer, minimum: 1 }
         slicers: { type: array, items: { type: string }, description: "screen state, kept with a view; not read" }
         formats: { type: object, description: "screen state, kept with a view; not read" }
-        options: { type: object, additionalProperties: { type: string }, description: "a measure provider's settings, passed to the measures port" }
-  query:
-    type: document
-    label: Model query
-    help: >-
-      What a BI visual asks: fields to group by, measures (a model measure's name or a formula), filters with operators, business
-      dates, order and a row limit, over one model table (the host joins the model's relations into it). The model's measures,
-      calculation groups and calendar travel with the query.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [ from ]
-      properties:
-        from: { type: string, minLength: 1, x-table: tables }
-        fields: { type: array, items: { type: string } }
-        measures: { type: array, items: { type: string, minLength: 1 } }
-        filters:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [ field, op ]
-            properties:
-              field: { type: string }
-              op: { enum: [ eq, ne, in, not-in, lt, le, gt, ge, between, contains, starts-with, is-null, not-null ] }
-              values: { type: array }
-        dates:
-          type: object
-          additionalProperties: false
-          properties: { field: { type: string }, from: { type: string }, to: { type: string } }
-        orderBy:
-          type: array
-          items: { type: object, additionalProperties: false, required: [ by ], properties: { by: { type: string }, desc: { type: boolean } } }
-        limit: { type: integer, minimum: 1 }
-        totals: { type: boolean }
-        detail: { type: boolean, description: "rows as they are: not this engine's (QRY-4001); the kernel's read path answers them" }
-        model:
-          type: object
-          additionalProperties: false
-          properties:
-            measures: { type: object, additionalProperties: { type: string } }
-            calc-groups: { type: object }
-            calendar: { type: object }
-            currency: { type: object }
-  derived:
-    type: document
-    label: Derived kind
-    help: >-
-      A pack's derived kind: the rows of one table grouped by an expression (and further groupings each row joins), each group one
-      entity with fields aggregated over its members. Member lists, member rows and page trees are rows as they are: the host keeps them.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [ kind, from, group-by, fields ]
-      properties:
-        kind: { type: string, minLength: 1 }
-        from: { type: string, minLength: 1, x-table: tables }
-        where: { type: string }
-        group-by: { type: string, minLength: 1 }
-        also-group-by: { type: object, additionalProperties: { type: string } }
-        id: { type: string, description: "the members' order for first: a Rachana-EL expression over a row" }
-        fields:
-          type: object
-          additionalProperties: { type: string, pattern: "^(count|(sum|avg|median|min|max|distinct|first) .+)$" }
+        options: { type: object, additionalProperties: { type: string }, description: "a measure's settings" }
   against:
     type: date
     label: Compared with
@@ -244,14 +156,33 @@ params:
     type: text
     label: Split by
     help: The dimension whose members the change of each cell is split into.
+  cell:
+    type: text
+    label: Cell
+    help: >-
+      The cell whose member rows the rows output lists, in canonical form: the dimensions sorted by name, each DIM=member, joined by |
+      (DESK=FX|month=2026-10); * for the grand total.
+  offset:
+    type: int
+    default: 0
+    min: 0
+    label: First row
+    help: How many member rows of the cell to skip (paging).
+  limit:
+    type: int
+    default: 1000
+    min: 1
+    max: 10000
+    label: Rows
+    help: The most member rows one request lists.
 outputs:
   cells:
     title: Cells
     about: >-
       One row per cell, value and total of the answer: ROW and COLUMN are the cell's coordinates on each axis in canonical form
-      (DIM=member joined by |, dimensions sorted by name; * for the total), VALUE the value's label. NUMBER is made from floating-point
-      states of a grouped scan when the host offers one, so it is exact to relative 1e-12; with exact-path it is the same bits.
-    params: [ view, query, derived ]
+      (DIM=member joined by |, dimensions sorted by name; * for the total), VALUE the value's label. NUMBER is the finished
+      figure of the pivot engine's aggregation state (exact to relative 1e-12); TEXT carries a figure that is not a number.
+    params: [ view ]
     key: [ ROW, COLUMN, VALUE ]
     columns:
       - { name: ROW,    type: string,  nullable: false, label: Row coordinates }
@@ -266,7 +197,7 @@ outputs:
     about: >-
       One row per node of each axis: its path, depth, dimension and member, its parent, whether its children were computed, whether it
       is the Others member of a top N, and its place on the axis after sorting and top N.
-    params: [ view, query, derived ]
+    params: [ view ]
     key: [ AXIS, PATH ]
     order: [ AXIS, ORDINAL ]
     columns:
@@ -294,13 +225,18 @@ outputs:
       - { name: BEFORE, type: number, nullable: true,  label: At the other date, measure: true, exact: "relative:1e-12" }
       - { name: AFTER,  type: number, nullable: true,  label: Here, measure: true, exact: "relative:1e-12" }
       - { name: CHANGE, type: number, nullable: true,  label: Change, measure: true, exact: "relative:1e-12" }
-capabilities: [ explain, workbook ]
-uses:
-  measures:
-    contract: platform/query-cells@1
+  rows:
+    title: Member rows of a cell
     about: >-
-      A measure provider: another engine's output offered as measures over any grouping (the VaR of a desk). Asked with the view
-      document; answers cells in this engine's cells form for the values it names. Unbound: those values are missing, "not supplied".
+      The rows of the source table that make one cell, as the caller may see them, in the table's order, one line per value: ORDINAL is
+      the row's place in the cell (after the skipped ones), FIELD the column, TEXT the value as text (empty for a missing one).
+    params: [ view, cell, offset, limit ]
+    key: [ ORDINAL, FIELD ]
+    columns:
+      - { name: ORDINAL, type: integer, nullable: false, label: Row in the cell }
+      - { name: FIELD,   type: string,  nullable: false, label: Column }
+      - { name: TEXT,    type: string,  nullable: true,  label: Value }
+capabilities: [ explain, workbook ]
 limits:
   memory: { fixed-bytes: 1048576 }
   cancel-latency: 200ms
