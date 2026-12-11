@@ -58,6 +58,9 @@ public final class ScaleMarks {
     private long out;
     private final Set<String> methods = new LinkedHashSet<>();
     private final Set<String> rules = new LinkedHashSet<>();
+    private int thinnedSeries;
+    private long thinnedIn;
+    private long thinnedOut;
 
     public static ScaleMarks of() {
         return new ScaleMarks();
@@ -82,6 +85,9 @@ public final class ScaleMarks {
         if (t.thinned()) {
             methods.add(t.method());
             rules.add(t.rule());
+            thinnedSeries++;
+            thinnedIn += t.in();
+            thinnedOut += t.out();
         }
         return this;
     }
@@ -114,7 +120,8 @@ public final class ScaleMarks {
             m.put("thinnedIn", in);
             m.put("thinnedOut", out);
             m.put("method", String.join("+", methods));
-            m.put("rule", String.join("; ", rules));
+            m.put("rule", thinnedSeries == 1 ? rules.iterator().next() : thinnedSeries + " series thinned (" + String.join("+", methods) + "): "
+                    + thinnedIn + " points to " + thinnedOut);
         }
         return m;
     }
