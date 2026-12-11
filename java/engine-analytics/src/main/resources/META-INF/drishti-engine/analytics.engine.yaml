@@ -6,7 +6,7 @@
 # Every figure is the pivot engine's own: partial states merged in a fixed order, the same built-in functions, the same Rachana-EL formulas.
 engine: 1
 id: analytics
-version: 0.1.0
+version: 0.2.0
 title: Analytics
 about: >-
   Pivot views over tables the request names, read as the caller: cells with subtotals and totals, measures and formulas, show-as, top N

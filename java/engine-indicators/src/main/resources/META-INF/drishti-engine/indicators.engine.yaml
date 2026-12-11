@@ -2,7 +2,7 @@
 # Derived economic figures over series of observations: born as an engine (the economy module computes no derived series today).
 engine: 1
 id: indicators
-version: 0.1.0
+version: 0.2.0
 title: Economic indicators
 about: >-
   Derived figures over series of yearly observations of an indicator for an economy: the latest value, the change since the year before, the

@@ -1,13 +1,41 @@
 <!-- Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Drishti Engines. Proprietary: see LICENSE. -->
 # Changelog
 
-## Unreleased (i10 W5.5)
+## 0.2.0 (2026-12-11)
+
+The analytics engine joins and the query engine is retired; every engine descriptor and jar is 0.2.0; builds on Drishti API 0.9.0 (engine API contract 0.1.3), Tools 1.2.0 and Rachana 1.7.0. The repository is `drishti-platform-engines` (was `drishti-engines`).
+
+**Part of Drishti i10a, the structure release (2026-12-11).** The extension API, Drishti AI, the platform engines and Rūpaka are products of their own, the server is carved into capability jars, and every Maven coordinate is `com.ash.drishtiplatform.<product>`. The versions that go together (the index repository's `COMPATIBILITY.md`, row `i10a`):
+
+| Product | Version | Tag |
+|---|---|---|
+| Drishti (framework) | i10a | `v2.9.11.i_10a` |
+| Drishti API | 0.9.0 | `v0.9.0` |
+| Drishti AI | 0.9.0 | `v0.9.0` |
+| Drishti Platform Engines | 0.2.0 | `v0.2.0` |
+| Rachana | 1.7.0 | `v1.7.0` |
+| Drishti Elements | 3.8.1 | `v3.8.1` |
+| Drishti Lake | 0.9.5 | `v0.9.5` |
+| Drishti Tools | 1.2.0 | `v1.2.0` |
+| GenUI sample | 1.2.2 | `v1.2.2` |
+| Drishti Rūpaka | 0.9.0 | `v0.9.0` |
+| Drishti Banking | 1.1.0 | `v1.1.0` |
+| Drishti Risk | 0.2.5 | `v0.2.5` |
+| Drishti Genomics | 0.1.2 | `v0.1.2` |
+
+Known items of i10a (all products): some Python tools tests that start a JVM are load-sensitive (they pass alone); the Rūpaka standalone host is not in i10a (Rūpaka 0.9.0 is the `rupaka` module);
+twelve framework mechanisms are covered only through Banking's tests; the Analytics engine is off by default until measured; the cluster Net tests are parked for Drill B (the final i10).
+
+Upgrade: take the i10a tags with `python clone_all.py --release i10a` and `build_all.py` of the index repository (the install order is Tools, Rachana, Lake, Drishti API, Drishti AI, Drishti Platform Engines, then the framework); the steps are in the framework's [Deployment and QA guide](https://github.com/drishti-platform/drishti/blob/v2.9.11.i_10a/docs/DEPLOYMENT_AND_QA_GUIDE.md) (section 4.1) and, on Windows, [WINDOWS_DEPLOYMENT_i10a.md](https://github.com/drishti-platform/drishti/blob/v2.9.11.i_10a/docs/WINDOWS_DEPLOYMENT_i10a.md).
+
+### What 0.2.0 holds
+
 
 * `AggregateStateCompatTest` (the one test of the frozen aggregate state bytes) is re-homed here from the framework's retired pivot module; it reads `src/test/resources/aggregate-states.txt`.
 * `ServicesFileNamesResolveTest` (guards) also fails a provider line of a `META-INF/services` file that names no class.
 * `tools/query_cases.py` is retired (it read the framework's old module); the formula-parity corpus has one home, `java/engine-analytics/src/test/resources/formula-parity/`, which the framework's answer harness reads through `drishti.engines.home`.
 
-## Unreleased (i10 W5.2, W5 step 11)
+### Analytics engine (i10 W5.2, W5 step 11)
 
 * **`AnalyticsEngine`** (`engine-analytics`, id `analytics`): the pivot engine as an engine by contract over `PivotCore`, outputs `cells`, `members`, `changes` and `rows`, `explain` and `workbook`. Its descriptor and codes are now resources (`META-INF/drishti-engine/analytics.engine.yaml`, `analytics.codes.yaml`; the id was `query`), registered by `META-INF/services/com.ash.drishtiplatform.api.engine.Engine`, hosted from the class path (one copy of the classes; the same id in `lib/engines` is refused, `ENG-1006`). `docs/QUERY_ENGINE.md` describes it. The guards `ServicesFileNamesResolveTest` (every services file name is a real type) is added.
 

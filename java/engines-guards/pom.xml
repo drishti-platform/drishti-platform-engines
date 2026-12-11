@@ -19,7 +19,7 @@
   <parent>
     <groupId>com.ash.drishtiplatform.engines</groupId>
     <artifactId>engines-parent</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
   </parent>
   <artifactId>engines-guards</artifactId>
   <name>Drishti Engines: the repository's guards (header and file cap, launchers, names no host, no mutable statics, the shape of an engine module)</name>

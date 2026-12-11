@@ -13,7 +13,7 @@
 # See the LICENSE file in the root of this repository for the full terms.
 engine: 1
 id: python
-version: 0.1.0
+version: 0.2.0
 title: People's Python
 about: >-
   Python code people write and an administrator approved (measures, derived columns, transforms, visuals, notebook cells and custom

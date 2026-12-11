@@ -2,7 +2,7 @@
 # The genomics showcase's computations as an engine: the figures of a selection of samples, the cohort matrix, activity by design round, the leaderboard.
 engine: 1
 id: genomics-workbench
-version: 0.1.0
+version: 0.2.0
 title: Genomics workbench
 about: >-
   The computations behind the genomics showcase, over the rows of its contracts: the figures of a selection of samples (responders, and the

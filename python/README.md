@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Proprietary: see LICENSE.
 name: python
 summary: "The platform python engine (EN-54): one engine on one process pool for every approved Python (measures, columns, transforms, visuals, notebook cells, custom aggregates); replaces Drishti's python, pivot-fn and reactive pools."
-status: 0.1.0, built in the Java reactor; passes its kit and the repository guards
+status: 0.2.0, built in the Java reactor; passes its kit and the repository guards
 modules:
   - "engine (ONE JAR: descriptor, worker package, pool and binding, registered PythonEngine)"
   - "worker (Python package drishti_engine_python, tests)"

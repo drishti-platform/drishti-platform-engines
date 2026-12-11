@@ -18,7 +18,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>com.ash.drishtiplatform.engines</groupId>
   <artifactId>engines-parent</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
   <packaging>pom</packaging>
   <name>Drishti Engines (reactor)</name>
 
@@ -35,15 +35,15 @@
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.build.outputTimestamp>2026-11-22T00:00:00Z</project.build.outputTimestamp>
-    <!-- the engine API and its kit: released tags (drishti-api 1.0.0-SNAPSHOT: engine API, host and kit; the engine API contract stays 0.1.3 (engine.api.built)) installed in the local repository -->
-    <engine.api.version>1.0.0-SNAPSHOT</engine.api.version>
-    <engine.kit.version>1.0.0-SNAPSHOT</engine.kit.version>
+    <!-- the engine API and its kit: released tags (drishti-api 0.9.0: engine API, host and kit; the engine API contract stays 0.1.3 (engine.api.built)) installed in the local repository -->
+    <engine.api.version>0.9.0</engine.api.version>
+    <engine.kit.version>0.9.0</engine.kit.version>
     <engine.api.built>0.1.3</engine.api.built>
-    <drishti.tools.version>1.1.0</drishti.tools.version>
+    <drishti.tools.version>1.2.0</drishti.tools.version>
     <!-- engine-analytics runs inside the framework's process: the EXACT versions the framework pins (its pom: drishti.rachana.version, duckdb.version, and
          the Spring Boot BOM's jackson and slf4j); a difference here is a difference in bits, so the two are changed together -->
-    <drishti.api.version>1.0.0-SNAPSHOT</drishti.api.version>
-    <drishti.rachana.version>1.6.1</drishti.rachana.version>
+    <drishti.api.version>0.9.0</drishti.api.version>
+    <drishti.rachana.version>1.7.0</drishti.rachana.version>
     <duckdb.version>1.5.6.0</duckdb.version>
     <jackson.version>2.21.4</jackson.version>
     <slf4j.version>2.0.17</slf4j.version>
