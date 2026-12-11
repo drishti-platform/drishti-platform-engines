@@ -21,6 +21,7 @@ import com.ash.drishtiplatform.api.analytics.preview.CellKey;
 import com.ash.drishtiplatform.api.analytics.preview.CellSet;
 import com.ash.drishtiplatform.api.analytics.preview.Dim;
 import com.ash.drishtiplatform.api.analytics.preview.PivotProvider;
+import com.ash.drishtiplatform.engines.analytics.functions.SqlForm;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -249,7 +250,7 @@ public final class GroupingSetsCompiler {
             for (int j = 0; j < f.inputs().size(); j++) {
                 ins.add("\"i" + k++ + "\"");
             }
-            List<String> parts = f.fn().sqlState(ins);
+            List<String> parts = SqlForm.state(f.fn(), ins);
             if (parts.isEmpty()) {
                 throw new IllegalStateException(f.id() + " has no SQL form: the tabular provider cannot compute it");
             }

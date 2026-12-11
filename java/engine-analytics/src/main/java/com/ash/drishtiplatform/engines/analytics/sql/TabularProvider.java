@@ -24,6 +24,7 @@ import com.ash.drishtiplatform.api.analytics.preview.PivotProvider;
 import com.ash.drishtiplatform.api.analytics.preview.Viewer;
 import com.ash.drishtiplatform.api.error.DrishtiException;
 import com.ash.drishtiplatform.api.error.ErrorCode;
+import com.ash.drishtiplatform.engines.analytics.functions.SqlForm;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -245,12 +246,12 @@ public final class TabularProvider implements PivotProvider {
         int k = col;
         for (int f = 0; f < plan.functions().size(); f++) {
             FunctionCall fc = plan.functions().get(f);
-            int n = fc.fn().sqlState(fc.inputs().stream().map(x -> "x").toList()).size();
+            int n = SqlForm.state(fc.fn(), fc.inputs().stream().map(x -> "x").toList()).size();
             Object[] parts = new Object[n];
             for (int j = 0; j < n; j++) {
                 parts[j] = rs.getObject(k++);
             }
-            states[f] = fc.fn().fromSql(parts);
+            states[f] = SqlForm.fromSql(fc.fn(), parts);
         }
         return states;
     }

@@ -106,16 +106,6 @@ public record Final(Double value) {
             public boolean plainSum() {
                 return plainSum;
             }
-
-            @Override
-            public List<String> sqlState(List<String> inputs) {
-                return List.of();
-            }
-
-            @Override
-            public Object fromSql(Object[] parts) {
-                throw new UnsupportedOperationException(name);
-            }
         };
     }
 }

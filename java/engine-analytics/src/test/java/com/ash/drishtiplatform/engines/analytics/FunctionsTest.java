@@ -111,8 +111,6 @@ class FunctionsTest {
             public byte[] encode(Object s) { return sum.encode(s); }
             public Object decode(byte[] b) { return sum.decode(b); }
             public long bytes(Object s) { return 40; }
-            public List<String> sqlState(List<String> in) { return List.of(); }
-            public Object fromSql(Object[] p) { return null; }
         };
         assertThat(FunctionHarness.run(wrong, rows(1_000, 3), 2, 1e-12).passed()).isFalse();
     }

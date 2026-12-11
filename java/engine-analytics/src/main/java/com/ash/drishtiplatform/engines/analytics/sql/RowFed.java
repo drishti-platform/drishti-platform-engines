@@ -23,6 +23,7 @@ import com.ash.drishtiplatform.api.analytics.preview.Partials;
 import com.ash.drishtiplatform.api.analytics.AggFunction;
 import com.ash.drishtiplatform.api.analytics.Batch;
 import com.ash.drishtiplatform.api.analytics.Kind;
+import com.ash.drishtiplatform.engines.analytics.functions.SqlForm;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -49,7 +50,7 @@ final class RowFed {
         List<Integer> out = new ArrayList<>();
         for (int i = 0; i < plan.functions().size(); i++) {
             FunctionCall f = plan.functions().get(i);
-            if (f.fn().sqlState(f.inputs().stream().map(x -> "x").toList()).isEmpty()) {
+            if (SqlForm.state(f.fn(), f.inputs().stream().map(x -> "x").toList()).isEmpty()) {
                 out.add(i);
             }
         }

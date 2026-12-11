@@ -18,7 +18,9 @@ package com.ash.drishtiplatform.engines.analytics.functions;
 import com.ash.drishtiplatform.api.analytics.AggFunction;
 import com.ash.drishtiplatform.api.analytics.Batch;
 import com.ash.drishtiplatform.api.analytics.Kind;
+import com.ash.drishtiplatform.api.analytics.preview.SqlAggFunction;
 import com.ash.drishtiplatform.rachana.agg.Aggregate;
+import com.ash.drishtiplatform.rachana.agg.SqlAggregate;
 import java.util.List;
 
 /**
@@ -27,7 +29,7 @@ import java.util.List;
  * every call is Core's; the batch and the kind are mapped at the edge, and the state, its bytes ({@code encode}/{@code decode}) and its
  * SQL text are Core's, so a cell state written before the move reads the same.
  */
-public final class CoreAggregate implements AggFunction<Object> {
+public class CoreAggregate implements AggFunction<Object> {
 
     private final Aggregate<Object> core;
 
@@ -37,7 +39,7 @@ public final class CoreAggregate implements AggFunction<Object> {
 
     /** Core's aggregate as an engine function. */
     public static AggFunction<Object> of(Aggregate<Object> core) {
-        return new CoreAggregate(core);
+        return core instanceof SqlAggregate<Object> sql ? new WithSql(sql) : new CoreAggregate(core);
     }
 
     /** The Core aggregate this shell runs. */
@@ -121,22 +123,32 @@ public final class CoreAggregate implements AggFunction<Object> {
     }
 
     @Override
-    public List<String> sqlState(List<String> inputs) {
-        return core.sqlState(inputs);
-    }
-
-    @Override
-    public Object fromSql(Object[] parts) {
-        return core.fromSql(parts);
-    }
-
-    @Override
-    public boolean sqlStateMergeable() {
-        return core.sqlStateMergeable();
-    }
-
-    @Override
     public String toString() {
         return core.toString();
+    }
+
+    /** A Core aggregate that has a SQL form ({@link SqlAggregate}): the shell is a {@link SqlAggFunction}; one without stays plain. */
+    private static final class WithSql extends CoreAggregate implements SqlAggFunction<Object> {
+        private final SqlAggregate<Object> sql;
+
+        WithSql(SqlAggregate<Object> sql) {
+            super(sql);
+            this.sql = sql;
+        }
+
+        @Override
+        public List<String> sqlState(List<String> inputs) {
+            return sql.sqlState(inputs);
+        }
+
+        @Override
+        public Object fromSql(Object[] parts) {
+            return sql.fromSql(parts);
+        }
+
+        @Override
+        public boolean sqlStateMergeable() {
+            return sql.sqlStateMergeable();
+        }
     }
 }

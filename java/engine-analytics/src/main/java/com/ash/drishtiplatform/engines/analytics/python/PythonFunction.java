@@ -115,14 +115,4 @@ public final class PythonFunction implements AggFunction<Object> {
     public long bytes(Object state) {
         return 16 + ((byte[]) state).length;
     }
-
-    @Override
-    public List<String> sqlState(List<String> inputs) {
-        return List.of();
-    }
-
-    @Override
-    public Object fromSql(Object[] parts) {
-        throw new UnsupportedOperationException(spec.ref() + " has no SQL form: its rows are fed in batches");
-    }
 }

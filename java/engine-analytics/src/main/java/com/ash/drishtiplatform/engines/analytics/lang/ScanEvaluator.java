@@ -16,6 +16,7 @@
 package com.ash.drishtiplatform.engines.analytics.lang;
 
 import com.ash.drishtiplatform.api.analytics.AggFunction;
+import com.ash.drishtiplatform.engines.analytics.functions.SqlForm;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -26,8 +27,8 @@ import java.util.Map;
 
 /**
  * The SQL form of a compiled expression over a scan (docs/architecture/ARCHITECTURE.md §28 2.6): a row expression is its SQL per row; an aggregate is
- * the engine's {@link AggFunction} state computed by the database ({@link AggFunction#sqlState}, the input set to null where the
- * measure's condition is not true) and finished by the engine ({@link AggFunction#fromSql}), as the tabular provider computes a cell; a
+ * the engine's {@link AggFunction} state computed by the database ({@code SqlAggFunction.sqlState}, the input set to null where the
+ * measure's condition is not true) and finished by the engine ({@code SqlAggFunction.fromSql}), as the tabular provider computes a cell; a
  * {@link Lowered.Shape} is its SQL over its parts' values. The same results as {@link RowsEvaluator}'s, which the differential test
  * proves. It holds no connection: each call is one unit of work on the connection it is given.
  */
@@ -84,7 +85,7 @@ public final class ScanEvaluator {
             String in = f.numeric() ? "CAST(" + r.sql() + " AS DOUBLE)" : "CAST(" + r.sql() + " AS VARCHAR)";
             inputs.add(where == null ? in : "CASE WHEN " + where + " THEN " + in + " END");
         }
-        List<String> state = f.sqlState(inputs);
+        List<String> state = SqlForm.state(f, inputs);
         if (state.isEmpty()) {
             throw new IllegalArgumentException(a.fn() + "() has no SQL form");
         }
@@ -94,7 +95,7 @@ public final class ScanEvaluator {
             for (int i = 0; i < parts.length; i++) {
                 parts[i] = rs.getObject(i + 1);
             }
-            return f.result(f.fromSql(parts));
+            return f.result(SqlForm.fromSql(f, parts));
         }
     }
 

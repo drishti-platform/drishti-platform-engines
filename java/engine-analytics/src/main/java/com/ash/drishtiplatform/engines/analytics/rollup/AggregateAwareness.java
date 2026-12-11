@@ -24,6 +24,7 @@ import com.ash.drishtiplatform.engines.analytics.core.PivotCore;
 import com.ash.drishtiplatform.engines.analytics.core.ScaleOptions;
 import com.ash.drishtiplatform.api.analytics.preview.PivotProvider;
 import com.ash.drishtiplatform.api.analytics.preview.Viewer;
+import com.ash.drishtiplatform.engines.analytics.functions.SqlForm;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -223,7 +224,7 @@ public final class AggregateAwareness implements PivotCore.Hooks {
         });
         Set<String> fns = new java.util.TreeSet<>();
         for (FunctionCall f : plan.functions()) {
-            if (f.fn().sqlStateMergeable() && f.fn().kind() != com.ash.drishtiplatform.api.analytics.Kind.HOLISTIC) {
+            if (SqlForm.mergeable(f.fn()) && f.fn().kind() != com.ash.drishtiplatform.api.analytics.Kind.HOLISTIC) {
                 fns.add(f.id());
             }
         }

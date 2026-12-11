@@ -15,9 +15,9 @@
  */
 package com.ash.drishtiplatform.engines.analytics.functions;
 
-import com.ash.drishtiplatform.api.analytics.AggFunction;
 import com.ash.drishtiplatform.api.analytics.Batch;
 import com.ash.drishtiplatform.api.analytics.Kind;
+import com.ash.drishtiplatform.api.analytics.preview.SqlAggFunction;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
@@ -31,7 +31,7 @@ import java.util.TreeMap;
  * state is the cell's parents and their values, exact from the cell's own rows. The pivot engine writes them when a view asks
  * {@code sum(QUANTITY)} at a finer grain; a person never has to.
  */
-public final class OncePerParent implements AggFunction<Object> {
+public final class OncePerParent implements SqlAggFunction<Object> {
 
     private final String name;
 

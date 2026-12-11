@@ -25,6 +25,7 @@ import com.ash.drishtiplatform.api.analytics.preview.PivotView;
 import com.ash.drishtiplatform.api.analytics.Kind;
 import com.ash.drishtiplatform.api.error.DrishtiException;
 import com.ash.drishtiplatform.api.error.ErrorCode;
+import com.ash.drishtiplatform.engines.analytics.functions.SqlForm;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -128,7 +129,7 @@ public final class Rollups {
         List<FunctionCall> out = new ArrayList<>();
         for (String text : d.functions()) {
             FunctionCall f = com.ash.drishtiplatform.engines.analytics.functions.Sketches.parse(text, src.provider());   // "distinct(CPTY) ≈": its sketch
-            if (f.fn().kind() == Kind.HOLISTIC || !f.fn().sqlStateMergeable()) {
+            if (f.fn().kind() == Kind.HOLISTIC || !SqlForm.mergeable(f.fn())) {
                 throw PivotView.bad("rollup " + d.id() + ": " + f.id() + " is holistic; a rollup keeps only states that merge (sum, count, avg, "
                         + "var; distinct, median and percentile as their sketches, written with ≈: distinct(COUNTERPARTY) ≈)");
             }

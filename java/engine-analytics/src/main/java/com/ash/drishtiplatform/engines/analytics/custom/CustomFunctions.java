@@ -28,6 +28,7 @@ import com.ash.drishtiplatform.engines.analytics.python.PythonFunctionClient;
 import com.ash.drishtiplatform.api.analytics.AggFunction;
 import com.ash.drishtiplatform.api.analytics.Batch;
 import com.ash.drishtiplatform.api.analytics.Kind;
+import com.ash.drishtiplatform.api.analytics.preview.SqlAggFunction;
 import com.ash.drishtiplatform.api.analytics.preview.Viewer;
 import com.ash.drishtiplatform.api.error.DrishtiException;
 import com.ash.drishtiplatform.api.error.ErrorCode;
@@ -223,7 +224,7 @@ public final class CustomFunctions {
                 if (f.inputs() != d.inputs().size()) {
                     throw invalid(d.code() + " takes " + f.inputs() + " inputs; the definition declares " + d.inputs().size());
                 }
-                yield new Renamed(ref, f);
+                yield f instanceof SqlAggFunction<Object> sf ? new RenamedSql(ref, sf) : new Renamed(ref, f);
             }
         };
     }
@@ -475,7 +476,7 @@ public final class CustomFunctions {
     }
 
     /** A plug-in's function under its custom name (its figures labelled {@code fn:owner/name@v}). */
-    static final class Renamed implements AggFunction<Object> {
+    static class Renamed implements AggFunction<Object> {
         private final String ref;
         private final AggFunction<Object> f;
 
@@ -548,20 +549,30 @@ public final class CustomFunctions {
         public boolean plainSum() {
             return f.plainSum();
         }
+    }
+
+    /** A plug-in function with a SQL form ({@link SqlAggFunction}), renamed: it keeps the form; one without stays plain. */
+    static final class RenamedSql extends Renamed implements SqlAggFunction<Object> {
+        private final SqlAggFunction<Object> sql;
+
+        RenamedSql(String ref, SqlAggFunction<Object> sql) {
+            super(ref, sql);
+            this.sql = sql;
+        }
 
         @Override
         public List<String> sqlState(List<String> in) {
-            return f.sqlState(in);
+            return sql.sqlState(in);
         }
 
         @Override
         public Object fromSql(Object[] p) {
-            return f.fromSql(p);
+            return sql.fromSql(p);
         }
 
         @Override
         public boolean sqlStateMergeable() {
-            return f.sqlStateMergeable();
+            return sql.sqlStateMergeable();
         }
     }
 
