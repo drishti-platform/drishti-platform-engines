@@ -3,6 +3,7 @@
 
 ## Unreleased (i10b)
 
+- **`first(x by o)` / `last(x by o)`.** The value of the row with the smallest / largest order value in the group: a measure text with a required `by` (`first(MTM by TRADE_DATE)`, refused in words without it), a SQL form (`min`/`max` of the order with `arg_min`/`arg_max` over the order and value pair) and the same answers from rows; equal orders give the smaller value; a null order or value is ignored. Built in Rachana Core's catalogue (`OrderedPick`).
 - **`SqlAggFunction` split (builds on the API's preview sub-interface and Rachana's `SqlAggregate`).** The engine's functions with a SQL form implement `SqlAggFunction` (Core's built-ins through `CoreAggregate`, sketches, formulas, `once_*`, SQL macros, withdrawn functions, renamed plug-ins that have one); Python functions and `Final.function` have none. One reader, `functions.SqlForm`, does the `instanceof` check for the tabular provider, the grouping-sets compiler, row feeding, rollups, explain and the scan evaluator; a function with no SQL form is said so in words (`has no SQL form`). No behaviour change. A Java plug-in jar built against the earlier interface that gave a SQL form must now implement `SqlAggFunction` to keep it; without it, its rows are fed in batches.
 
 ## 0.2.0 (2026-12-11)

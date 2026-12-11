@@ -75,7 +75,7 @@ class FunctionsTest {
             }
             List<String> fields = switch (n) {
                 case "count" -> List.of("x");
-                case "wavg", "corr", "covar", "slope", "intercept", "rsq", "covar_pop", "steyx", "sumproduct" -> List.of("x", "w");
+                case "wavg", "corr", "covar", "slope", "intercept", "rsq", "covar_pop", "steyx", "sumproduct", "first", "last" -> List.of("x", "w");
                 case "sum_once", "count_once", "avg_once" -> List.of("x", "p");
                 default -> List.of("x");
             };

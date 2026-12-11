@@ -36,6 +36,7 @@ import java.util.regex.Pattern;
 public final class Functions {
 
     private static final Pattern CALL = Pattern.compile("\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*\\((.*)\\)\\s*");
+    private static final Pattern BY = Pattern.compile("([A-Za-z_][A-Za-z0-9_.]*)\\s+by\\s+([A-Za-z_][A-Za-z0-9_.]*)", Pattern.CASE_INSENSITIVE);
     private static final Pattern FIELD = Pattern.compile("[A-Za-z_][A-Za-z0-9_.]*");
 
     /** A built-in's name, kind and what it does, for the field list and Help. */
@@ -95,6 +96,10 @@ public final class Functions {
                     false),
             new Info("percent_rank_of", "holistic", "x, value, [digits]", "the value's rank as a fraction 0..1, Excel's PERCENTRANK.INC",
                     false),
+            new Info("first", "mergeable", "x by o", "the x of the row with the smallest order value o in the group, first(MTM by TRADE_DATE); "
+                    + "equal orders give the smaller x; rows with a null x or o are ignored; the order is always written", false),
+            new Info("last", "mergeable", "x by o", "the x of the row with the largest order value o in the group, last(MTM by TRADE_DATE); "
+                    + "equal orders give the smaller x; rows with a null x or o are ignored; the order is always written", false),
             new Info("mode_multi", "holistic", "x", "every most frequent value, ascending, Excel's MODE.MULT (at most "
                     + com.ash.drishtiplatform.rachana.agg.MoreAggregates.MODE_MULTI_MAX + " different values)", false));
 
@@ -171,7 +176,16 @@ public final class Functions {
         List<Double> numbers = new ArrayList<>();
         List<String> texts = new ArrayList<>();
         List<String> canon = new ArrayList<>();
+        String canonBy = null;
         String args = m.group(2).strip();
+        if ("first".equals(name) || "last".equals(name)) {
+            Matcher by = BY.matcher(args);
+            if (!by.matches()) {
+                throw PivotView.bad(text + ": " + com.ash.drishtiplatform.rachana.agg.OrderedPick.refusal(name));
+            }
+            args = by.group(1) + "," + by.group(2);
+            canonBy = by.group(1) + " by " + by.group(2);
+        }
         if (!args.isEmpty()) {
             for (String a : arguments(args)) {
                 String s = a.strip();
@@ -213,7 +227,7 @@ public final class Functions {
         if (fields.size() != fn.inputs()) {
             throw PivotView.bad(text + ": " + name + " takes " + fn.inputs() + " field" + (fn.inputs() == 1 ? "" : "s") + ", not " + fields.size());
         }
-        String id = name + "(" + String.join(", ", canon) + ")";
+        String id = name + "(" + (canonBy != null ? canonBy : String.join(", ", canon)) + ")";
         return new FunctionCall(id, label == null || label.isBlank() ? id : label.strip(), fn, fields);
     }
 
