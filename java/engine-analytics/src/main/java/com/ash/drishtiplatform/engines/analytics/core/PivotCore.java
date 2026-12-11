@@ -1034,6 +1034,9 @@ public final class PivotCore {
         return resolver;
     }
 
+    /** The most rows one drill page holds; a request for more is cut to this and the answer says partial. */
+    public static final int DRILL_PAGE_MAX = 10_000;
+
     /** A cell's member rows (drill-through), paged, as the person may see them. */
     public PivotProvider.Rows drill(Viewer v, PivotView view, Map<String, String> coords, int offset, int limit) {
         Computation c = new Computation(v, view);
@@ -1041,7 +1044,7 @@ public final class PivotCore {
         if (coords.containsValue(CellKey.OTHERS)) {
             throw PivotView.bad("the rows of an Others member are not listed yet: drill into one of the shown members, or raise top N");
         }
-        return c.provider.drill(v, c.plan(List.of()), CellKey.of(coords), Math.max(0, offset), Math.max(1, Math.min(limit, 10_000)));
+        return c.provider.drill(v, c.plan(List.of()), CellKey.of(coords), Math.max(0, offset), Math.max(1, Math.min(limit, DRILL_PAGE_MAX)));
     }
 
     /** The provenance of an answer ({@code cell}: {@code rowKey|colKey}; blank: the answer's shared provenance only). */

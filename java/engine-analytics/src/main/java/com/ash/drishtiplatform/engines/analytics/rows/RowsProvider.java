@@ -275,17 +275,16 @@ public final class RowsProvider implements PivotProvider {
 
     @Override
     public Rows drill(Viewer v, AggregationPlan plan, CellKey key, int offset, int limit) {
-        List<List<Object>> out = new ArrayList<>();
-        long total = 0;
+        List<List<Object>> all = new ArrayList<>();
         CellSet set = CellSet.of(List.copyOf(key.coords().keySet()), key.coords());
         for (Object[] row : rows) {
             if (keep(plan, set, row)) {
-                if (total >= offset && out.size() < limit) {
-                    out.add(java.util.Arrays.asList(row.clone()));
-                }
-                total++;
+                all.add(java.util.Arrays.asList(row.clone()));
             }
         }
-        return new Rows(fields.stream().map(Field::name).toList(), out, total, "");
+        all.sort(com.ash.drishtiplatform.engines.analytics.scale.CutOrder.rows());   // the same order as the lake route: pages are stable
+        int from = Math.min(Math.max(0, offset), all.size());
+        List<List<Object>> out = new ArrayList<>(all.subList(from, Math.min(all.size(), from + Math.max(0, limit))));
+        return new Rows(fields.stream().map(Field::name).toList(), out, all.size(), "");
     }
 }
