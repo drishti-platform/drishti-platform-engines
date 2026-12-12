@@ -99,6 +99,48 @@ class ChartThinningTest {
     }
 
     @Test
+    void theNamesAreOneListAndToMapWritesOnlyThose() {
+        Map<String, Object> all = ScaleMarks.of().cut(ScaleMarks.Partial.rowCap(10, 20, "rows")).order("o").asOf("2026-12-10")
+                .staleSince(java.time.Instant.ofEpochMilli(1_700_000_000_000L)).count(7).highlighted(List.of("a")).series(
+                        new ChartThinning.Thinned(100, 10, "lttb", "r")).toMap();
+        assertThat(all.keySet()).containsExactlyInAnyOrderElementsOf(ScaleMarks.Names.ALL);
+        assertThat(ScaleMarks.Names.ALL).hasSize(16).doesNotHaveDuplicates();
+    }
+
+    @Test
+    void asOfStaleSinceCountAndHighlightedAreWrittenOnlyWhenKnown() {
+        Map<String, Object> bare = ScaleMarks.of().toMap();
+        assertThat(bare).doesNotContainKeys("asOf", "staleSince", "count", "highlighted");
+        assertThat(ScaleMarks.of().asOf(" ").staleSince(null).highlighted(List.of()).toMap()).doesNotContainKeys("asOf", "staleSince", "highlighted");
+        Map<String, Object> m = ScaleMarks.of().asOf("2026-12-10").staleSince(java.time.Instant.ofEpochMilli(5_000L)).count(0).highlighted(List.of("EMEA")).toMap();
+        assertThat(m).containsEntry("asOf", "2026-12-10").containsEntry("staleSince", 5_000L).containsEntry("count", 0L).containsEntry("highlighted", List.of("EMEA"));
+        Map<String, Object> later = new java.util.LinkedHashMap<>(bare);
+        ScaleMarks.stampStale(later, java.time.Instant.ofEpochMilli(9L));
+        assertThat(later).containsEntry("staleSince", 9L);
+        ScaleMarks.stampStale(later, null);
+        assertThat(later).containsEntry("staleSince", 9L);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aChartCountsTheRowsAfterTheFiltersAndNamesTheHighlightedMarks() {
+        try (PivotFixture fx = new PivotFixture(2_000, StateCache.none(), PivotCore.Settings.defaults())) {
+            Map<String, Object> base = Map.of("source", "trades", "rows", List.of("REGION"), "values", List.of(Map.of("measure", "sum(NOTIONAL)", "as", "N")));
+            Map<String, Object> answer = fx.core.query(Viewer.of("rita"), PivotView.parse(base));
+            Map<String, Object> marks = (Map<String, Object>) ChartAsk.of(answer, Map.of("kind", "bar", "highlight", List.of("EMEA", "nowhere"))).get("marks");
+            assertThat(marks).containsEntry("count", 2_000L).containsEntry("highlighted", List.of("EMEA"));
+            assertThat(((Map<String, Object>) ChartAsk.of(answer, Map.of("kind", "bar")).get("marks"))).doesNotContainKey("highlighted");
+            assertThat(marks.get("asOf") == null || marks.get("asOf") instanceof String).isTrue();
+            // a filter leaves fewer rows, and the count is the server's
+            Map<String, Object> filtered = new java.util.LinkedHashMap<>(base);
+            filtered.put("filters", Map.of("REGION", Map.of("in", List.of("EMEA"))));
+            Map<String, Object> fa = fx.core.query(Viewer.of("rita"), PivotView.parse(filtered));
+            long n = ((Number) ((Map<String, Object>) ChartAsk.of(fa, Map.of("kind", "bar")).get("marks")).get("count")).longValue();
+            assertThat(n).isBetween(1L, 1_999L);
+        }
+    }
+
+    @Test
     void theFixedOrderPutsNullsLastAndIsStable() {
         List<List<Object>> rows = new ArrayList<>(List.of(Arrays.asList("b", 2), Arrays.asList(null, 1), Arrays.asList("a", 9), Arrays.asList("a", 3)));
         rows.sort(CutOrder.rows());
