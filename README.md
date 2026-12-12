@@ -6,7 +6,7 @@ summary: >-
   genomics-workbench (the genomics showcase's computations), indicators (derived economic figures), query (the pivot and BI query engine)
   and python (approved Python on one process pool). Each is a function from contract tables to tables with its descriptor (and the product
   id a licence grants) and its kit cases, and each rides on the engine API's `EngineBase`.
-status: 0.3.0 on engine-api 0.1.3 (host and kit 0.1.3); all five engines are built and pass their unit tests and the whole kit (laws, recorded cases, explanations, workbooks, gates); python is in the Java reactor under the guards
+status: 0.3.0 on engine-api 0.1.3 (host and kit 0.1.3), Rachana 1.8.0; all five engines are built and pass their unit tests and the whole kit (laws, recorded cases, explanations, workbooks, gates); python is in the Java reactor under the guards
 coordinates: {groupId: com.ash.drishtiplatform.engines, artifacts: [engine-capacity, engine-genomics-workbench, engine-indicators, engine-analytics, engines-python]}
 java: 21
 modules: [engine-capacity, engine-genomics-workbench, engine-indicators, engine-analytics, python (engine, pool), engines-guards]
@@ -29,9 +29,14 @@ each JAR from its lib folder, checks the versions it was built against and the l
 | `genomics-workbench` | `engine-genomics-workbench` | `drishti-genomics` | nine contracts of the genomics and protein packs | `summary`, `matrix-genes`, `matrix-cells`, `rounds`, `leaderboard` | `GenomicsBoard` and `ProteinBench` figures (summary, cohort matrix, activity by round, leaderboard) |
 | `indicators` | `engine-indicators` | `drishti-economy` | rows with `ECONOMY`, `INDICATOR`, `YEAR` (integer), `VALUE`, `UNIT`; Drishti binds the `macro-indicator` kind (`HISTORY` items) | `series`, `ranks` | nothing: the economy module computes no derived series today, so this is born as an engine |
 | `python` | `python/engine` (one JAR: descriptor, worker package, pool and binding) | `drishti-platform` | approved code (`code`, `platform/code-item@1`) and open frames | `measure`, `column`, `transform`, `visual`, `cell`, `function`, `check` | Drishti's python, pivot-function and reactive pools: named pools of workers on the host's worker seam (the supervisor starts them), strict sandbox for the code people write. The pool is host-side code (a JAR's kit scan forbids starting a process); see [python/README.md](python/README.md) |
-| `analytics` (an engine hosted from the class path; also called in process) | `engine-analytics` | `drishti-platform` | the pivot engine with `AnalyticsEngine` over `PivotCore`; the retired `engine-query`'s kit corpus waits under `tck/` | `cells`, `members`, `changes`, `rows` | one pivot engine, called in process by the analytics host and registered by the engine host from the class path (one copy; the same id in `lib/engines` is refused). The copied code keeps its i9f behaviour; the guard exemptions of `AnalyticsEngineTest` name the classes and the release that removes each. Design: [docs/QUERY_ENGINE.md](docs/QUERY_ENGINE.md) |
+| `analytics` (an engine hosted from the class path; also called in process) | `engine-analytics` | `drishti-platform` | the pivot engine with `AnalyticsEngine` over `PivotCore`; its kit corpus is under `java/engine-analytics/tck/` | `cells`, `members`, `changes`, `rows` | one pivot engine, called in process by the analytics host and registered by the engine host from the class path (one copy; the same id in `lib/engines` is refused). Design: [docs/QUERY_ENGINE.md](docs/QUERY_ENGINE.md) |
 
-The framework's `lib/engines` holds the three engines `capacity`, `indicators` and `python` (`engine-analytics` is on the class path, not there); `genomics-workbench` is installed by the Drishti Genomics application into its own engines folder (`tools/app.py install --engines-build <this build's target folder>`), and the Drishti Banking application installs the Drishti Risk engines the same way.
+The framework's `lib/engines` holds the three engines `capacity`, `indicators` and `python` (`engine-analytics` is on the class path, not there); `genomics-workbench` is installed by the Drishti Genomics application into its own engines folder (its `tools/app.py install --engines-build <this build's target folder>`); the Drishti Banking application installs the Drishti Risk engines into its own engines folder.
+
+## Compatibility
+
+Version 0.3.0 builds on Drishti API 0.10.0 (engine API contract 0.1.3), Drishti Tools 1.2.0 and Rachana 1.8.0 (`java/pom.xml`: `engine.api.version`,
+`drishti.tools.version`, `drishti.rachana.version`). The versions that go together are in the index repository's `COMPATIBILITY.md`.
 
 ## Parity data
 
@@ -42,7 +47,7 @@ Each engine's kit cases carry answers recorded from the code it replaces, so par
   large Java 25 with exposure) and two collector shapes, at full precision. The planner file is a verbatim copy; this repository becomes its home.
 * `genomics-workbench`: `tools/genomics_cases.py --drishti <checkout>` copies the inputs of Drishti's `ShowcaseTest` fixture (60 samples, 300
   variants, a 40-residue protein, three design rounds) into the cases and the expected tables from Drishti's committed `answers.json`.
-* `query` (the retired engine-query's kit corpus, under `java/engine-analytics/tck/`): the 76 formulas of the pivot formula-parity corpus over regions by
+* `analytics` (the kit corpus, under `java/engine-analytics/tck/`): the 76 formulas of the pivot formula-parity corpus over regions by
   desks with every total (`tck/parity/`, one case per formula under `tck/cases/query/formula-parity-*.yaml`, over `PivotFixture`'s 3,000 seeded rows
   written with a port of `java.util.Random`); `tck/cases/query/pivot.yaml` holds the hand cases. The cases are files of this repository, edited by hand
   with the corpus (`java/engine-analytics/src/test/resources/formula-parity/`, the one home of the corpus).
