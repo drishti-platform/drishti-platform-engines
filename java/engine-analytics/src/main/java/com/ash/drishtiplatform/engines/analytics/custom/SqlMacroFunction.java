@@ -20,6 +20,7 @@ import com.ash.drishtiplatform.engines.analytics.formula.FormulaLowering;
 import com.ash.drishtiplatform.api.analytics.AggFunction;
 import com.ash.drishtiplatform.api.analytics.Batch;
 import com.ash.drishtiplatform.api.analytics.Kind;
+import com.ash.drishtiplatform.api.analytics.preview.SqlAggFunction;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -146,7 +147,7 @@ public final class SqlMacroFunction {
     }
 
     /** A holistic macro: the rows of the cell, then the body over them. */
-    static final class Holistic implements AggFunction<Object> {
+    static final class Holistic implements SqlAggFunction<Object> {
         private final String ref;
         private final Macro macro;
         private final boolean numeric;

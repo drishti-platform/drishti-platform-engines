@@ -136,7 +136,7 @@ class CustomFunctionsTest {
         assertThat(f.kind()).isEqualTo(Kind.MERGEABLE);
         AggFunction<Object> slope = SqlMacroFunction.of("fn:a/s@1", "CREATE MACRO s(y, x) AS regr_slope(y, x)", null, null);
         assertThat(slope.kind()).isEqualTo(Kind.HOLISTIC);
-        assertThat(slope.sqlState(List.of("\"i0\"", "\"i1\""))).containsExactly("regr_slope((\"i0\"), (\"i1\"))");
+        assertThat(((com.ash.drishtiplatform.api.analytics.preview.SqlAggFunction<Object>) slope).sqlState(List.of("\"i0\"", "\"i1\""))).containsExactly("regr_slope((\"i0\"), (\"i1\"))");
         assertThatThrownBy(() -> SqlMacroFunction.parse("CREATE MACRO s(y) AS (SELECT sum(y) FROM secrets)")).hasMessageContaining("not allowed");
         assertThatThrownBy(() -> SqlMacroFunction.parse("CREATE MACRO s(y) AS sum(y); DROP TABLE t")).hasMessageContaining("one expression");
         assertThatThrownBy(() -> SqlMacroFunction.parse("CREATE MACRO s(y) AS read_csv('x')")).hasMessageContaining("not allowed");
@@ -180,8 +180,6 @@ class CustomFunctionsTest {
         public byte[] encode(Object s) { return f.encode(s); }
         public Object decode(byte[] b) { return f.decode(b); }
         public long bytes(Object s) { return f.bytes(s); }
-        public List<String> sqlState(List<String> in) { return List.of(); }
-        public Object fromSql(Object[] p) { throw new UnsupportedOperationException(); }
     }
 
     /** A merge that forgets its second side. */
@@ -202,7 +200,5 @@ class CustomFunctionsTest {
         public byte[] encode(Object s) { return f.encode(s); }
         public Object decode(byte[] b) { return f.decode(b); }
         public long bytes(Object s) { return 40; }
-        public List<String> sqlState(List<String> in) { return List.of(); }
-        public Object fromSql(Object[] p) { return null; }
     }
 }

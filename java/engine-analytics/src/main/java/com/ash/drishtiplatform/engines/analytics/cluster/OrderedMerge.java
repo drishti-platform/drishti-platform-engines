@@ -18,6 +18,7 @@ package com.ash.drishtiplatform.engines.analytics.cluster;
 import com.ash.drishtiplatform.api.analytics.preview.AggregationPlan;
 import com.ash.drishtiplatform.api.analytics.preview.CellKey;
 import com.ash.drishtiplatform.api.analytics.preview.Partials;
+import com.ash.drishtiplatform.engines.analytics.functions.SqlForm;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -79,6 +80,6 @@ public final class OrderedMerge {
 
     /** True when every function of the plan merges partial states (no holistic figure finished per shard). */
     public static boolean mergeable(AggregationPlan plan) {
-        return plan.functions().stream().allMatch(f -> f.fn().sqlStateMergeable());
+        return plan.functions().stream().allMatch(f -> SqlForm.mergeable(f.fn()));
     }
 }

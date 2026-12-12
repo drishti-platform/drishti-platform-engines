@@ -1,6 +1,10 @@
 <!-- Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Drishti Engines. Proprietary: see LICENSE. -->
 # Changelog
 
+## Unreleased (i10b)
+
+- **`SqlAggFunction` split (builds on the API's preview sub-interface and Rachana's `SqlAggregate`).** The engine's functions with a SQL form implement `SqlAggFunction` (Core's built-ins through `CoreAggregate`, sketches, formulas, `once_*`, SQL macros, withdrawn functions, renamed plug-ins that have one); Python functions and `Final.function` have none. One reader, `functions.SqlForm`, does the `instanceof` check for the tabular provider, the grouping-sets compiler, row feeding, rollups, explain and the scan evaluator; a function with no SQL form is said so in words (`has no SQL form`). No behaviour change. A Java plug-in jar built against the earlier interface that gave a SQL form must now implement `SqlAggFunction` to keep it; without it, its rows are fed in batches.
+
 ## 0.2.0 (2026-12-11)
 
 The analytics engine joins and the query engine is retired; every engine descriptor and jar is 0.2.0; builds on Drishti API 0.9.0 (engine API contract 0.1.3), Tools 1.2.0 and Rachana 1.7.0. The repository is `drishti-platform-engines` (was `drishti-engines`).

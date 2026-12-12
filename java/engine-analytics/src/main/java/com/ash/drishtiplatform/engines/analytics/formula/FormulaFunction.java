@@ -19,6 +19,7 @@ import com.ash.drishtiplatform.engines.analytics.functions.Functions;
 import com.ash.drishtiplatform.api.analytics.AggFunction;
 import com.ash.drishtiplatform.api.analytics.Batch;
 import com.ash.drishtiplatform.api.analytics.Kind;
+import com.ash.drishtiplatform.api.analytics.preview.SqlAggFunction;
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -33,7 +34,7 @@ import java.util.Map;
  * figures shown; a formula with a median is holistic). In SQL it is its parts' state expressions over the row expressions, so the tabular
  * provider computes it in the same {@code GROUPING SETS} statement as any built-in.
  */
-public final class FormulaFunction implements AggFunction<Object> {
+public final class FormulaFunction implements SqlAggFunction<Object> {
 
     /** One aggregate of the formula: the built-in, its row inputs and its condition. */
     record Part(String text, AggFunction<Object> fn, List<RowExpr> args, RowExpr where, boolean countRows) {}
@@ -300,6 +301,9 @@ public final class FormulaFunction implements AggFunction<Object> {
     public List<String> sqlState(List<String> inputs) {
         List<String> out = new ArrayList<>();
         for (Part p : parts) {
+            if (!(p.fn() instanceof SqlAggFunction<Object> sql)) {
+                return List.of(); // a part with no SQL form: the formula has none, its rows are fed in batches
+            }
             String cond = p.where() == null ? null : p.where().sqlCondition(inputs);
             List<String> ins = new ArrayList<>();
             if (p.countRows()) {
@@ -312,7 +316,7 @@ public final class FormulaFunction implements AggFunction<Object> {
                     ins.add(cond == null ? e : "CASE WHEN " + cond + " THEN " + e + " END");
                 }
             }
-            List<String> st = p.fn().sqlState(ins);
+            List<String> st = sql.sqlState(ins);
             if (st.isEmpty()) {
                 return List.of();
             }
@@ -322,11 +326,12 @@ public final class FormulaFunction implements AggFunction<Object> {
     }
 
     @Override
+    @SuppressWarnings("unchecked")
     public Object fromSql(Object[] values) {
         Object[] s = new Object[parts.size()];
         int k = 0;
         for (int i = 0; i < parts.size(); i++) {
-            AggFunction<Object> f = parts.get(i).fn();
+            SqlAggFunction<Object> f = (SqlAggFunction<Object>) parts.get(i).fn(); // sqlState was non-empty, so every part has a SQL form
             int n = f.sqlState(placeholders(parts.get(i))).size();
             Object[] mine = new Object[n];
             System.arraycopy(values, k, mine, 0, n);

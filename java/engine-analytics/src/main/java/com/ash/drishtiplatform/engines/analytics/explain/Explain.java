@@ -27,6 +27,7 @@ import com.ash.drishtiplatform.api.analytics.Kind;
 import com.ash.drishtiplatform.api.analytics.preview.Viewer;
 import com.ash.drishtiplatform.api.error.DrishtiException;
 import com.ash.drishtiplatform.api.error.ErrorCode;
+import com.ash.drishtiplatform.engines.analytics.functions.SqlForm;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -217,7 +218,7 @@ public final class Explain {
     }
 
     private static boolean mergeable(AggFunction<Object> f, Side x, Side y) {
-        if (f.kind() == Kind.HOLISTIC && !f.sqlStateMergeable()) {
+        if (f.kind() == Kind.HOLISTIC && !SqlForm.mergeable(f)) {
             // a holistic built-in's SQL state is its figure; it merges only when the states hold the values (a provider fed them)
             Object any = x.children.values().stream().findFirst().orElse(y.children.values().stream().findFirst().orElse(null));
             if (any == null) {

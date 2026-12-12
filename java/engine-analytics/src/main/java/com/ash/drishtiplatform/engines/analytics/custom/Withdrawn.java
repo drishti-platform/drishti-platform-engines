@@ -15,9 +15,9 @@
  */
 package com.ash.drishtiplatform.engines.analytics.custom;
 
-import com.ash.drishtiplatform.api.analytics.AggFunction;
 import com.ash.drishtiplatform.api.analytics.Batch;
 import com.ash.drishtiplatform.api.analytics.Kind;
+import com.ash.drishtiplatform.api.analytics.preview.SqlAggFunction;
 import java.util.List;
 
 /**
@@ -25,7 +25,7 @@ import java.util.List;
  * "function withdrawn" with who withdrew it and why, and no figure; the rest of the view answers as before. Nothing of the function's code
  * runs.
  */
-final class Withdrawn implements AggFunction<Object> {
+final class Withdrawn implements SqlAggFunction<Object> {
 
     private final String ref;
     private final int inputs;

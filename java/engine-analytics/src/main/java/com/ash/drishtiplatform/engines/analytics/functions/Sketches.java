@@ -18,6 +18,7 @@ package com.ash.drishtiplatform.engines.analytics.functions;
 import com.ash.drishtiplatform.api.analytics.AggFunction;
 import com.ash.drishtiplatform.api.analytics.Batch;
 import com.ash.drishtiplatform.api.analytics.Kind;
+import com.ash.drishtiplatform.api.analytics.preview.SqlAggFunction;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -163,7 +164,7 @@ public final class Sketches {
     // ---- HyperLogLog -------------------------------------------------------------------------------------------------------------------
 
     /** {@code distinct(x)} ≈: the HyperLogLog estimate of the distinct values. */
-    public static final class ApproxDistinct implements AggFunction<Object>, Sketch {
+    public static final class ApproxDistinct implements SqlAggFunction<Object>, Sketch {
         private final int p;
 
         public ApproxDistinct() {
@@ -273,7 +274,7 @@ public final class Sketches {
     // ---- KLL -----------------------------------------------------------------------------------------------------------------------------
 
     /** {@code median(x)}, {@code percentile(x, q)} ≈: the q-quantile of a KLL sketch. */
-    public static final class ApproxQuantile implements AggFunction<Object>, Sketch {
+    public static final class ApproxQuantile implements SqlAggFunction<Object>, Sketch {
         private final String name;
         private final double q;
         private final int k;
@@ -384,7 +385,7 @@ public final class Sketches {
      * counted, holistic); {@link #values} gives them with their counts and bounds, {@link #finish} the rows they hold. Built and tested;
      * a level's Top N does not use it yet.
      */
-    public static final class Top implements AggFunction<Object>, Sketch {
+    public static final class Top implements SqlAggFunction<Object>, Sketch {
         private final int n;
         private final boolean exact;
         private final int capacity;
