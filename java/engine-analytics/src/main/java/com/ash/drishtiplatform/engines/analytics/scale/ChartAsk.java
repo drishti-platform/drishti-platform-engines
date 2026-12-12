@@ -30,7 +30,7 @@ import java.util.Set;
  * N with one honest "other". The answer carries {@link ScaleMarks}; nothing is thinned without saying so.
  *
  * <p>Request ({@code chart}): {@code {kind, measure (label or index; default the first), budget (points a series, default 2,000),
- * topN (categories, default 50)}}.
+ * topN (categories, default 50), highlight (labels the Sutra highlights; the marks name those the chart draws)}}.
  */
 public final class ChartAsk {
 
@@ -113,8 +113,83 @@ public final class ChartAsk {
             }
         }
         out.put("series", series);
+        Object date = answer.get("date");
+        marks.asOf(date == null ? null : String.valueOf(date));
+        long rowsAfterFilters = rowCount(answer);
+        if (rowsAfterFilters >= 0) {
+            marks.count(rowsAfterFilters);
+        }
+        marks.highlighted(highlighted(req.get("highlight"), series, out));
         out.put("marks", marks.toMap());
         return out;
+    }
+
+    /**
+     * The rows left after the filters: the member rows of the grand cell, or (one level on each axis) of the plotted cells; -1 when the answer
+     * cannot say (deeper trees would count a row at every level).
+     */
+    @SuppressWarnings("unchecked")
+    static long rowCount(Map<String, Object> answer) {
+        Map<String, Map<String, Object>> cells = (Map<String, Map<String, Object>>) answer.getOrDefault("cells", Map.of());
+        List<Map<String, Object>> rs = (List<Map<String, Object>>) answer.getOrDefault("rows", List.of());
+        List<Map<String, Object>> cs = (List<Map<String, Object>>) answer.getOrDefault("columns", List.of());
+        for (Map<String, Object> r : rs) {
+            for (Map<String, Object> c : cs) {
+                if ("grand".equals(r.get("kind")) && "grand".equals(c.get("kind"))) {
+                    Map<String, Object> cell = cells.get(r.get("key") + "|" + c.get("key"));
+                    if (cell != null && cell.get("members") instanceof Number n) {
+                        return n.longValue();
+                    }
+                }
+            }
+        }
+        if (((List<?>) answer.getOrDefault("rowDimensions", List.of())).size() > 1 || ((List<?>) answer.getOrDefault("columnDimensions", List.of())).size() > 1) {
+            return -1;
+        }
+        long total = 0;
+        boolean any = false;
+        for (Map<String, Object> r : rs) {
+            if (!"node".equals(r.get("kind")) && !"others".equals(r.get("kind"))) {
+                continue;
+            }
+            for (Map<String, Object> c : cs) {
+                if (!"node".equals(c.get("kind")) && !"others".equals(c.get("kind"))) {
+                    continue;
+                }
+                Map<String, Object> cell = cells.get(r.get("key") + "|" + c.get("key"));
+                if (cell != null && cell.get("members") instanceof Number n) {
+                    total += n.longValue();
+                    any = true;
+                }
+            }
+        }
+        return any ? total : -1;
+    }
+
+    /** The plotted labels (in the order the chart draws them) that the request's {@code highlight} names. */
+    @SuppressWarnings("unchecked")
+    private static List<String> highlighted(Object want, List<Map<String, Object>> series, Map<String, Object> out) {
+        if (!(want instanceof List<?> l) || l.isEmpty()) {
+            return List.of();
+        }
+        Set<String> names = new java.util.HashSet<>();
+        l.forEach(o -> names.add(String.valueOf(o)));
+        java.util.LinkedHashSet<String> drawn = new java.util.LinkedHashSet<>();
+        if (out.get("x") instanceof List<?> x) {
+            x.forEach(o -> drawn.add(String.valueOf(o)));
+        }
+        for (Map<String, Object> s : series) {
+            if (s.get("x") instanceof List<?> x) {
+                x.forEach(o -> drawn.add(String.valueOf(o)));
+            }
+        }
+        List<String> hit = new ArrayList<>();
+        for (String d : drawn) {
+            if (names.contains(d)) {
+                hit.add(d);
+            }
+        }
+        return hit;
     }
 
     private static void categorical(String[] xs, double[][] y, List<Map<String, Object>> cols, int topN, boolean additive, ScaleMarks marks,
