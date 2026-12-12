@@ -334,6 +334,7 @@ public final class GroupingSetsCompiler {
             b.append(" WHERE ").append(String.join(" AND ", where));
         }
         if (!count) {
+            b.append(" ").append(com.ash.drishtiplatform.engines.analytics.scale.CutOrder.SQL);   // a page of a cut always in the same order
             b.append(" LIMIT ").append(limit).append(" OFFSET ").append(offset);
         }
         return new Compiled(b.toString(), params, dims, List.of(), 0);
