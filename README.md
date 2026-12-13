@@ -6,11 +6,11 @@ summary: >-
   genomics-workbench (the genomics showcase's computations), indicators (derived economic figures), query (the pivot and BI query engine)
   and python (approved Python on one process pool). Each is a function from contract tables to tables with its descriptor (and the product
   id a licence grants) and its kit cases, and each rides on the engine API's `EngineBase`.
-status: 0.3.0 on engine-api 0.1.3 (host and kit 0.1.3), Rachana 1.8.0; all five engines are built and pass their unit tests and the whole kit (laws, recorded cases, explanations, workbooks, gates); python is in the Java reactor under the guards
+status: all five engines are built and pass their unit tests and the whole kit (laws, recorded cases, explanations, workbooks, gates); python is in the Java reactor under the guards
 coordinates: {groupId: com.ash.drishtiplatform.engines, artifacts: [engine-capacity, engine-genomics-workbench, engine-indicators, engine-analytics, engines-python]}
 java: 21
 modules: [engine-capacity, engine-genomics-workbench, engine-indicators, engine-analytics, python (engine, pool), engines-guards]
-depends-on: [engine-api 0.1.3 (provided: drishti-api 0.10.0), pyarrow (the python engine's worker interpreter; checked, never installed), tools-xlsx 1.2.0 (provided: the workbook writer), engine-tck and engine-cli (test: the kit)]
+depends-on: [engine-api (provided by the host), pyarrow (the python engine's worker interpreter; checked, never installed), tools-xlsx (provided: the workbook writer), engine-tck and engine-cli (test: the kit)]
 commands: {build: "cd java && ./mvnw clean verify", kit: "java -jar engine-tck-<v>-cli.jar tck run --engine <jar> --cases <dir> --out <dir>"}
 consumers: [Drishti (the host): its install holds the capacity, indicators, query and python JARs in <home>/lib/engines; the Drishti Genomics application installs engine-genomics-workbench into its own engines folder]
 design: docs/plans/ENGINE_INTEGRATION_DESIGN.md in the Drishti repository (sections 2, 14 and the owner direction of 2026-11-22)
@@ -35,12 +35,12 @@ The framework's `lib/engines` holds the three engines `capacity`, `indicators` a
 
 ## Compatibility
 
-Version 0.3.0 builds on Drishti API 0.10.0 (engine API contract 0.1.3), Drishti Tools 1.2.0 and Rachana 1.8.0 (`java/pom.xml`: `engine.api.version`,
-`drishti.tools.version`, `drishti.rachana.version`). The versions that go together are in the index repository's `COMPATIBILITY.md`.
+The engines build on Drishti API, Drishti Tools and Rachana (`java/pom.xml`: `engine.api.version`,
+`drishti.tools.version`, `drishti.rachana.version`). The versions that go together are in the index repository's [COMPATIBILITY.md](https://github.com/drishti-platform/drishti-platform/blob/main/COMPATIBILITY.md).
 
 ## Parity data
 
-Each engine's kit cases carry answers recorded from the code it replaces, so parity can be proven later by running the kit against the host.
+Each engine's kit cases carry answers recorded from the code it replaces, so parity is proven by running the kit against the host.
 
 * `capacity`: `tools/capacity_cases.py --drishti <checkout>` records the figures of Drishti's own browser evaluator
   (`drishti_capacity.js` under Node) over `capacity/planner.yaml` at the three shapes of Drishti's committed test vectors (production, benchmark,
@@ -57,7 +57,7 @@ Each engine's kit cases carry answers recorded from the code it replaces, so par
 
 ## Build and run in the IDE
 
-JDK 21. Build the engine API first (`drishti-api`, `engine-api`, host and kit `0.10.0`) so `engine-api`, `engine-tck` and `engine-cli` are in the local repository, then
+JDK 21. Build the engine API first (`drishti-api`: `engine-api`, the host and the kit) so `engine-api`, `engine-tck` and `engine-cli` are in the local repository, then
 `cd java && ./mvnw clean verify`. The python engine's worker needs **pyarrow** in its interpreter (`DRISHTI_PYTHON` names the one the integration tests use): this build only checks for it; if it is missing, install it yourself, e.g. `<python> -m pip install pyarrow`. IntelliJ launchers are in `run-configs/`, VS Code tasks of the same names in `drishti-platform-engines.code-workspace`.
 
 ## Binding the two small engines
