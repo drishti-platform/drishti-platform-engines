@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Proprietary: see LICENSE.
 name: python
 summary: "The platform python engine (EN-54): one engine on one process pool for every approved Python (measures, columns, transforms, visuals, notebook cells, custom aggregates); replaces Drishti's python, pivot-fn and reactive pools."
-status: 0.3.0, built in the Java reactor; passes its kit and the repository guards
+status: built in the Java reactor; passes its kit and the repository guards
 modules:
   - "engine (ONE JAR: descriptor, worker package, pool and binding, registered PythonEngine)"
   - "worker (Python package drishti_engine_python, tests)"
@@ -15,7 +15,7 @@ lifecycle: init(EngineContext), start() pool up, suspend() no new work, resume()
   code is a row, the text is held to its SHA-384, the hash is in every row (`CODE`) and note. Frames are an OPEN input read as the caller.
 * Outputs: `measure`, `column`, `transform`, `visual`, `cell`, `function` (start/add/merge/finish, shards proven equal to one pass), `check`.
 * Explain: one `opaque` step per measure cell naming the code and its hash and the workbook cell holding the value (counted by the kit).
-* Pools: one supervised set of worker processes a pool, on the host's worker seam (`EngineContext.workers()`, engine API 0.1.3): the
+* Pools: one supervised set of worker processes a pool, on the host's worker seam (`EngineContext.workers()`): the
   engine holds a `Worker`, never a process, thread or interpreter path. The unnamed pool `default` is the engine's own options (standard
   sandbox); each entry of the option `pools` is a named pool (`workers {min,max}`, `memory-mb`, `cpu-seconds`, `mode`, `isolation`,
   `timeout-seconds` (the budget of a request that names no deadline; its own deadline replaces it), `batch-share`, `engines`, ...; an unknown key is refused in words). The pool `python` runs the code people write: strict
