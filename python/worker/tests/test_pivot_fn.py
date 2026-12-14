@@ -16,9 +16,7 @@
 pass, states that round-trip, restricted imports and built-ins, and the worker process's frames and sandbox."""
 import io
 import math
-import os
 import struct
-import subprocess
 import sys
 
 import pytest
@@ -142,35 +140,49 @@ def _frame(header, body=b""):
     return out.getvalue()
 
 
-@pytest.mark.skipif(os.name == "nt", reason="the sandboxed worker's limits are POSIX")
-def test_the_worker_process_and_its_sandbox():
-    sdk = os.path.dirname(os.path.dirname(os.path.abspath(pivot_fn.__file__)))
-    env = {"PYTHONPATH": sdk}
-    p = subprocess.Popen([sys.executable, "-I", "-c", "import sys; sys.path[:0] = [%r, %r]; from drishti_engine_python import pivot_fn; "
-                          "sys.exit(pivot_fn.main())" % (sdk, wire.LIB)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
-    try:
-        ready = pivot_fn.read_frame(p.stdout)
-        assert ready[0]["ready"]
-        p.stdin.write(_frame({"op": "load", "fn": "f1", "code": WRET, "entry": "WeightedReturn"}))
-        p.stdin.write(_frame({"op": "start", "fn": "f1"}))
-        p.stdin.flush()
-        assert pivot_fn.read_frame(p.stdout)[0]["ok"]
-        h, s = pivot_fn.read_frame(p.stdout)
-        assert h["ok"]
-        p.stdin.write(_frame({"op": "add", "fn": "f1", "inputs": ["r", "w"]}, struct.pack(">I", len(s)) + s + batch([1.0, 3.0], [1.0, 1.0])))
-        p.stdin.flush()
-        h, s = pivot_fn.read_frame(p.stdout)
-        p.stdin.write(_frame({"op": "finish", "fn": "f1"}, s))
-        p.stdin.write(_frame({"op": "load", "fn": "f2", "code": "import os\n" + WRET, "entry": "WeightedReturn"}))
-        p.stdin.write(_frame({"op": "shutdown"}))
-        p.stdin.flush()
-        assert pivot_fn.read_frame(p.stdout)[0]["value"] == 2.0
-        h, _ = pivot_fn.read_frame(p.stdout)
-        assert not h["ok"] and "may import" in h["message"]
-        p.wait(timeout=20)
-    finally:
-        if p.poll() is None:
-            p.kill()
-        p.stdout.close()
-        p.stderr.close()
-        p.stdin.close()
+class _Channel:
+    """The supervisor's channel as the worker sees it, in memory: the calls it is given, the results and errors it is sent."""
+
+    class Call:
+        def __init__(self, i, body):
+            self.id, self.body = i, body
+
+    def __init__(self, bodies):
+        self._calls = [self.Call(i + 1, b) for i, b in enumerate(bodies)]
+        self.results, self.errors, self.events = {}, {}, []
+
+    def ready(self):
+        self.events.append("ready")
+
+    def calls(self):
+        return iter(self._calls)
+
+    def running(self, call):
+        self.events.append("running" if call else "idle")
+
+    def result(self, i, body):
+        self.results[i] = body
+
+    def error(self, i, code, words):
+        self.errors[i] = (code, words)
+
+
+def test_the_worker_serves_the_channels_calls_loading_the_code_each_call_carries_once():
+    f1 = {"fn": "f1", "code": WRET, "entry": "WeightedReturn", "inputs": ["r", "w"]}
+    bad = {"op": "start", "fn": "f2", "code": "import os\n" + WRET, "entry": "WeightedReturn"}
+    w = pivot_fn.Worker()
+    ans = io.BytesIO(w.answer(_frame({"op": "start", **f1})))
+    h, s = pivot_fn.read_frame(ans)
+    assert h["ok"]
+    body = struct.pack(">I", len(s)) + s + batch([1.0, 3.0], [1.0, 1.0])
+    h, s = pivot_fn.read_frame(io.BytesIO(w.answer(_frame({"op": "add", **f1}, body))))
+    assert h["ok"]
+    h, _ = pivot_fn.read_frame(io.BytesIO(w.answer(_frame({"op": "finish", "fn": "f1"}, s))))
+    assert h["value"] == 2.0
+    h, _ = pivot_fn.read_frame(io.BytesIO(w.answer(_frame(bad))))
+    assert not h["ok"] and "may import" in h["message"]
+    # the loop: ready, one answer a call, a body that is no frame is an error in words and the loop goes on
+    ch2 = _Channel([_frame({"op": "ping"}), b"not a frame", _frame({"op": "ping"})])
+    assert pivot_fn.Worker().serve(ch2) == 0
+    assert ch2.events[0] == "ready" and sorted(ch2.results) == [1, 3]
+    assert ch2.errors[2][0] == "ENG-9000" and "failed" in ch2.errors[2][1]

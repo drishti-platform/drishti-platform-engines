@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import builtins
 import importlib
+import io
 import json
 import math
 import os
@@ -329,6 +330,8 @@ class Worker:
                 return {"ok": True, "kind": self.loaded[fn].meta["kind"]}, b""
             if op == "ping":
                 return {"ok": True}, b""
+            if fn not in self.loaded and header.get("code") is not None:     # a call carries the code: a pool worker loads it once
+                self.loaded[fn] = load(header["code"], header["entry"], header.get("params"))
             f = self.loaded.get(fn)
             if f is None:
                 return {"ok": False, "code": "unloaded", "message": "the function is not loaded in this worker"}, b""
@@ -356,17 +359,27 @@ class Worker:
             sys.stderr.write(f"pivot function {fn[:12]} {op} failed: {type(e).__name__}: {e}\n")
             return {"ok": False, "code": "function", "message": f"{op} failed: {type(e).__name__}: {e}"}, b""
 
-    def serve(self, inp, out) -> int:
-        write_frame(out, {"ok": True, "ready": True, "pid": os.getpid(), "python": sys.version.split()[0]})
-        while True:
-            frame = read_frame(inp)
-            if frame is None:
-                return 0
-            header, body = frame
-            if header.get("op") == "shutdown":
-                return 0
-            h, b = self.handle(header, body)
-            write_frame(out, h, b)
+    def answer(self, call_body: bytes) -> bytes:
+        """One call of the supervisor's channel: the body is a frame (header, body); the answer is a frame."""
+        header, body = read_frame(io.BytesIO(call_body))
+        h, b = self.handle(header, body)
+        out = io.BytesIO()
+        write_frame(out, h, b)
+        return out.getvalue()
+
+    def serve(self, ch) -> int:
+        """The loop of a worker the host's supervisor started: ready, then one answer a call, until the host closes the channel."""
+        ch.ready()
+        for call in ch.calls():
+            ch.running(call)
+            try:
+                ch.result(call.id, self.answer(call.body))
+            except Exception as e:  # noqa: BLE001 - the worker's own failure, said to the host; the traceback goes to the log
+                sys.stderr.write(f"pivot function worker: {type(e).__name__}: {e}\n")
+                ch.error(call.id, "ENG-9000", f"the Python function worker failed ({type(e).__name__})")
+            finally:
+                ch.running(None)
+        return 0
 
 
 def _alias():
@@ -375,25 +388,23 @@ def _alias():
 
 
 def main(argv=None) -> int:
-    import argparse  # noqa: WPS433
-    p = argparse.ArgumentParser(prog="drishti_engine_python.pivot_fn")
-    p.add_argument("--memory", type=int, default=0, help="bytes for the process (0: no limit)")
-    args = p.parse_args(argv)
+    """The worker of the ``pivot-fn`` pool: started by the host's supervisor (``boot.py drishti_engine_python.pivot_fn``), which lays the
+    channel (the wire) and the guard (limits) on the path first."""
     _alias()
     for name in PACKAGES:  # imported before the sandbox closes, so a function's import finds them loaded
         try:
             importlib.import_module(name)
         except ImportError:
             pass
+    import channel  # noqa: WPS433 (the supervisor's wire)
+    import guard  # noqa: WPS433 (the supervisor's limits)
     proto_out = os.fdopen(os.dup(1), "wb")
-    os.dup2(2, 1)  # print() in a function goes to standard error, never into the protocol
+    os.dup2(2, 1)  # print() in a function goes to standard error, never into the channel
     sys.stdout = sys.stderr
-    inp = os.fdopen(os.dup(0), "rb")
-    import guard  # noqa: WPS433 (the supervisor's sandbox, on the path first)
-    guard.set_limits(args.memory, 0)
+    guard.start_watchdog(int(channel.settings()["memory"]))   # warm worker: the working set is watched (an address-space limit would stop numpy's threads)
     box = Sandbox(roots())
     box.install()
-    return Worker(box).serve(inp, proto_out)
+    return Worker(box).serve(channel.Channel(stdout=proto_out))
 
 
 if __name__ == "__main__":
