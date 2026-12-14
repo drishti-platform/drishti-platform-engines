@@ -35,7 +35,7 @@ FILES = ("boot.py", "channel.py", "guard.py")
 RESOURCE = "com/ash/drishtiplatform/api/engine/host/process/"
 CHECKOUT = os.path.join("java", "engine-host", "src", "main", "resources", RESOURCE)
 
-READY, CALL, RESULT, ERROR, CANCEL, PROGRESS, SHUTDOWN, STARTED = 1, 2, 3, 4, 5, 6, 7, 8
+READY, CALL, RESULT, ERROR, CANCEL, PROGRESS, SHUTDOWN, STARTED, HOSTCALL, HOSTANSWER = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
 
 
 def supervisor_lib() -> str:
@@ -83,14 +83,16 @@ class Frame:
 class Host:
     """One worker process and its channel, driven one call at a time."""
 
-    def __init__(self, tmp_path, engines, mode="warm", isolation="standard", memory=0, cpu_seconds=0, extra_path=()):
+    def __init__(self, tmp_path, engines, mode="warm", isolation="standard", memory=0, cpu_seconds=0, extra_path=(), extra_args=(), on_host=None):
         env = {"PATH": os.environ.get("PATH", ""), "PYTHONHASHSEED": "0", "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),
                "ARROW_DEFAULT_MEMORY_POOL": "system",
                "DRISHTI_WORKER_PATH": os.pathsep.join([SDK, HERE, *extra_path]), "DRISHTI_WORKER_MODE": mode,
                "DRISHTI_WORKER_ISOLATION": isolation, "DRISHTI_WORKER_MEMORY": str(memory), "DRISHTI_WORKER_CPU_SECONDS": str(cpu_seconds),
                "DRISHTI_WORKER_NAME": "test/worker", "DRISHTI_WORKER_WIRE": "1"}
         self.tmp = tmp_path
-        self.p = subprocess.Popen([sys.executable, "-I", "-B", os.path.join(LIB, "boot.py"), "drishti_engine_python.worker", "--engines", engines],
+        self.on_host = on_host                        # (name, body) -> (code, bytes): the host's answer to a worker's HOSTCALL
+        self.host_calls = []
+        self.p = subprocess.Popen([sys.executable, "-I", "-B", os.path.join(LIB, "boot.py"), "drishti_engine_python.worker", "--engines", engines, *extra_args],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=(None if os.environ.get("WIRE_STDERR") else subprocess.DEVNULL), env=env, cwd=str(tmp_path))
         self.ready = self.read()
         self.n = 0
@@ -135,7 +137,11 @@ class Host:
             if f.type == ERROR:
                 out["error"] = (f.op, f.text())
                 return out
-            if f.type == PROGRESS:
+            if f.type == HOSTCALL:
+                self.host_calls.append((f.op, f.json()))
+                code, answer = self.on_host(f.op, f.body) if self.on_host else ("ENG-7002", b"this call takes no host calls")
+                self.send(HOSTANSWER, f.id, code, answer)
+            elif f.type == PROGRESS:
                 out["progress"].append(float(f.text()))
             elif f.type == STARTED:
                 out["started"].append(int(f.text()))
