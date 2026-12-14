@@ -122,8 +122,8 @@ class Worker:
 
         def report(d):
             done, of = d.get("done"), d.get("of")
-            if isinstance(done, (int, float)) and isinstance(of, (int, float)) and of > 0:
-                self.ch.progress(call_id, min(1.0, done / of), f"python {int(done)} of {int(of)}")
+            frac = min(1.0, done / of) if isinstance(done, (int, float)) and isinstance(of, (int, float)) and of > 0 else 0.0
+            self.ch.progress(call_id, frac, json.dumps(_clean(d), separators=(",", ":"), allow_nan=False))
 
         progress = contract.Progress(report)
         self.sandbox.refused = None
@@ -309,10 +309,46 @@ def _body(m: dict) -> bytes:
     return json.dumps(_clean(m), separators=(",", ":"), allow_nan=False).encode("utf-8")
 
 
+THREAD_VARIABLES = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS", "POLARS_MAX_THREADS")
+
+
+def cap_threads(n: int, environ=None) -> None:
+    """Caps the threads of native libraries (OpenMP, OpenBLAS, MKL, NumExpr, Polars) at ``n`` for this worker and what it forks: without it one
+    numpy call takes every core of the node. Set before an engine imports anything; the kernel's ``python.pool.threads`` is the one source."""
+    environ = os.environ if environ is None else environ
+    for name in THREAD_VARIABLES:
+        environ[name] = str(max(1, int(n)))
+
+
+def host_site_folders() -> list:
+    """The node Python's own site-packages folders (what ``host-requires`` libraries live in), in the order ``site`` knows them."""
+    import site
+    out = []
+    try:
+        out.extend(site.getsitepackages())
+    except AttributeError:  # an old isolated-environment site module
+        pass
+    user = site.getusersitepackages() if site.ENABLE_USER_SITE else None
+    if user:
+        out.append(user)
+    return [f for f in out if os.path.isdir(f)]
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="drishti_engine_python.worker")
+    p.add_argument("--threads", type=int, default=0, help="cap the threads of native libraries (OMP, OpenBLAS, MKL, NumExpr, Polars); 0: no cap")
+    p.add_argument("--host-site", action="store_true", help="put the node Python's own site-packages after everything else on the module path")
     p.add_argument("--engines", required=True, help="module:Class[,module:Class...]")
+    p.add_argument("--path", action="append", default=[], help="a folder put on the module path (a locked environment's libraries, an administrator's engines)")
     args = p.parse_args(argv)
+    if args.threads > 0:
+        cap_threads(args.threads)                             # before any engine import: OpenBLAS reads its variable when it loads
+    for folder in reversed(args.path):
+        sys.path.insert(0, folder)
+    if args.host_site:                                         # after the SDK, the module's vendored site and its packages: the module's own win
+        for folder in host_site_folders():
+            if folder not in sys.path:
+                sys.path.append(folder)
     warnings.filterwarnings("ignore", message=".*multi-threaded.*fork.*", category=DeprecationWarning)
     proto = os.fdopen(os.dup(1), "wb")
     os.dup2(2, 1)  # print() in an engine, and any library's write to descriptor 1, goes to standard error, never into the wire
