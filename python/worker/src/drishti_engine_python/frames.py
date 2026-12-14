@@ -100,6 +100,18 @@ def write_file(table: "pyarrow.Table", path) -> None:
         w.write_table(table, max_chunksize=chunk_rows(table))
 
 
+def write_ipc_file(table: "pyarrow.Table", path, one_batch: bool = False) -> None:
+    """``table`` as an Arrow IPC *file* (the random-access format, readable in place by the host) at ``path``: record batches of ``chunk_rows``
+    rows, or with ``one_batch`` exactly one batch (a frame result is one batch, so every column is one contiguous buffer). The stream
+    writer :func:`write_file` is unchanged."""
+    pa = __getattr__("pa")
+    with pa.OSFile(str(path), "wb") as sink, pa.ipc.new_file(sink, table.schema) as w:
+        if one_batch:
+            w.write_batch(pa.RecordBatch.from_arrays([c.combine_chunks() if hasattr(c, "combine_chunks") else c for c in table.columns], schema=table.schema))
+        else:
+            w.write_table(table, max_chunksize=chunk_rows(table))
+
+
 def to_bytes(table: "pyarrow.Table") -> bytes:
     """``table`` as Arrow stream bytes."""
     pa = __getattr__("pa")

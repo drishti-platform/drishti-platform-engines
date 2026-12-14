@@ -3,6 +3,7 @@
 
 ## 0.4.0-SNAPSHOT (i11)
 
+- **The frame engine (M10 F2b).** `drishti_engine_python.frame` (`PolarsFrameEngine`, kind `frame`; the translator of the frame contract to Polars, with `frame_exprs` for expressions), `frame_cli` (a plan on files in process with the collect and write times apart, for the benchmark), and `frames.write_ipc_file(table, path, one_batch=False)` (an Arrow IPC file; one batch for a frame result). Polars is imported when a call comes: a worker without it starts and answers `PYT-4002` with the install words. Tests: `test_frame_translate` (the Java engine's parity fixture, copied to `tests/data`), `test_frame_types`, `test_frame_errors`, `test_frame_semantics`, `test_frame_zero_copy`, `test_frame_engine`, `test_frame_cli`; marker `polars` (fails, never skips, without Polars).
 - **The memory limit is resident private memory (M8 phase 1).** `memory-mb` of the python engine and its pools now counts the anonymous, shared-memory and swapped pages of one request (fork) or of a worker (warm); clean pages of mapped files no longer count (looser than before). A fork child over the limit is killed by the worker's parent and the call ends `PYT-2072` "resident memory above the limit of N MB"; the ready line gains `cgroup=yes|no` (reported, never used).
 
 - **No Drishti Quant in the platform engines (M5).** `MathFunctionsNamesTest` also asserts that the math provider's sources never name `drishtiplatform.quant` (Drishti Quant, drishti-risk `risk-quant`): finance measures are declared by the Risk engines, not mapped here.

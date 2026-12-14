@@ -121,3 +121,22 @@ in a Sutra expression `call('compute-demo/path-sum@1', {values: $.STRIPS[*]})` r
 not `pure` is refused there). The tutorial's code is the compute-demo pack's function, run by `PythonFunctionsTest`.
 
 The worker flag is `--functions FILE` (the manifest the host wrote); its ready words gain `functions=<on>/<declared>`.
+
+## The frame engine (Polars)
+
+`drishti_engine_python.frame:PolarsFrameEngine` (kind `frame`) runs a plan of the frame contract of Drishti Math (plan format version 1, `docs/FRAME-CONTRACT.md` in drishti-math) in Polars.
+It is Drishti's own translator, never people's code; it needs `polars>=2.0,<3` and `pyarrow>=15` in the interpreter (tested with Polars 2.2.0) and installs nothing. A worker without Polars starts, and a
+frame call answers `PYT-4002: the frame engine needs polars>=2.0,<3 in <python>; install it: <python> -m pip install --no-index --find-links <wheel folder> "polars>=2.0,<3"`.
+
+* **A call.** The `plan` parameter holds the canonical plan JSON; each source is a table input of that name; `streaming: true` runs Polars' streaming engine (a pivot's input must still fit memory); `probe: true`
+  answers `capabilities()` in `meta` (the Polars version, whether 128-bit integer arithmetic works, the operations that are unsupported). The answer is `out/result.arrow`, an Arrow IPC file with **one record batch** of the
+  contract's four types (float64, int64, bool, utf8); `meta` holds `rows` and `polars`.
+* **Where Polars differs, the translator sets the option** (it never fixes a result up afterwards): groups in order of first appearance, joins in left order with matches in right order and null keys never matching,
+  `-0.0` and `0.0` one key, NaN after every number in a sort and in `max` (and `min` only when there is no number), comparisons with NaN false (`ne` true), `std` and `var` with their `ddof`, the quantile rule R7, a
+  rolling window that is null until it is full, and int64 `add`, `sub`, `mul`, `neg`, `abs`, `sum`, `cum_sum` and `rolling_sum` worked in 128 bits and cast back strictly, so an overflow is an error and never a wrap
+  (`integer overflow`). A `median` or `quantile` over NaN, a cast that does not fit, and an as-of join over a null, a NaN or an unsorted key are refused in the contract's words, all with the code `PYT-4002`.
+* **What it does not run.** Polars has one quantile rule the contract shares exactly, R7; rules R1 to R6, R8 and R9 are listed unsupported by the host's engine (`unsupported(plan)`) and run on the Java frame engine.
+  The schema checks (an unknown column, a wrong type) are made on the Java side before a plan is sent.
+* **Same answers as Java.** `tests/data/frame-core.jsonl` is a copy of the Java engine's parity fixture (`parity/core.jsonl` in drishti-math); `test_frame_translate.py` runs every supported case through the translator
+  and compares under the fixture's rules. The Polars tests carry the marker `polars` and fail, never skip, when Polars is missing.
+* `drishti_engine_python.frame_cli` runs a plan on files in process and prints the time of the collect and of the write apart; the benchmark uses it to measure the hop to the worker. It is not a product command.
