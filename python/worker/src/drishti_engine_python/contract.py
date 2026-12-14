@@ -146,7 +146,7 @@ class Inputs:
             t = t.slice(lo, hi - lo)
         return t
 
-    def rows(self, name: str):
+    def rows(self, name: str) -> "frames.pa.Array | None":
         """The row index of a mapped input as an int32 array (``take`` the table with it), or None when the whole table (or its range) is read."""
         lease = self._lease(name)
         rel = lease.get("index")

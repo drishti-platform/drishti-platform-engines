@@ -83,7 +83,7 @@ class Ctx:
         self._n = 0
         self.log = _logger(pack, name, req.id)
 
-    def mapped(self, name: str):
+    def mapped(self, name: str) -> "frames.pa.Table":
         """The mapped table of input ``name`` as the host's file holds it (or its leased row range), without the row index: for a function that
         reads the whole table and picks its rows itself (:meth:`rows`). Refused when the input is the viewer's row subset: the rest of the
         table is not for this caller. A copied input has no mapped form (a :class:`ComputeError`)."""
@@ -91,7 +91,7 @@ class Ctx:
             raise contract.ComputeError(f"input {name} is not a mapped input")
         return self._inputs.mapped(name)
 
-    def rows(self, name: str):
+    def rows(self, name: str) -> "frames.pa.Array | None":
         """The row index (an int32 array, ascending) the host leased for mapped input ``name``, or None when every row of the table is meant."""
         if self._inputs is None or not self._inputs.is_mapped(name):
             raise contract.ComputeError(f"input {name} is not a mapped input")
