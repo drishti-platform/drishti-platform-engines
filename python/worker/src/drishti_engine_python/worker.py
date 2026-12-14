@@ -383,6 +383,7 @@ def main(argv=None) -> int:
         sys.stderr.write(f"the engines could not be loaded: {type(e).__name__}: {e}\n")
         return 3
     sys.stderr.write(f"engine-python {settings['name']}: ready in {time.monotonic() - started:.3f}s ({worker.mode})\n")
+    frames.prime()                                             # pyarrow's one-time probe, before any fork (pandas kept out)
     return worker.serve()
 
 

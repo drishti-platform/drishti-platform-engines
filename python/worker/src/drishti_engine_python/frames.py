@@ -35,8 +35,33 @@ def load() -> str | None:
         pa = __getattr__("pa")
     except ImportError as e:
         return f"{NEED} (it is present but does not import: {e})"
-    pa.array([0])        # the first conversion of Python values looks for pandas and imports it (~0.3 s): done once here, so a forked child finds it loaded
     return None
+
+
+class _NoPandas:
+    """A meta-path finder that refuses ``pandas`` while pyarrow's one-time probe runs (never ``sys.modules['pandas'] = None``: pyarrow's probe crashes on it)."""
+
+    @staticmethod
+    def find_spec(name, path=None, target=None):
+        if name == "pandas" or name.startswith("pandas."):
+            raise ImportError("pandas is not imported while pyarrow is primed")
+        return None
+
+
+def prime() -> None:
+    """Does pyarrow's first conversion of Python values now, once, so a forked child does not (the first ``pa.array`` probes for pandas and imports it,
+    ~0.3 s). pandas is kept out of the worker while it runs, unless it is already loaded: an engine that wants it imports it itself."""
+    import sys
+    pa = __getattr__("pa")
+    if "pandas" in sys.modules:
+        pa.array([0])
+        return
+    finder = _NoPandas()
+    sys.meta_path.insert(0, finder)
+    try:
+        pa.array([0])
+    finally:
+        sys.meta_path.remove(finder)
 
 
 def __getattr__(name):

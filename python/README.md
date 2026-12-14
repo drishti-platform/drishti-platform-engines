@@ -52,3 +52,4 @@ worker seam) and the Drishti framework (its compute pools, the pivot-function po
   `ENG-5010` cancelled; Python items report problems as `PYT-2070`. A host translates them in one place (the framework: `Pool.refused`).
 * **Tests.** `cd python/worker && python -m pytest tests` with `DRISHTI_ENGINE_HOST_JAR` naming the engine-host jar (it carries the supervisor's
   `boot.py`, `channel.py`, `guard.py`).
+* **Priming.** Before it serves, the worker does pyarrow's one-time first conversion of Python values (`frames.prime()`), so a forked child does not pay for it; the probe's `pandas` import is blocked while it runs, so pandas stays out of the worker unless an engine imports it.
