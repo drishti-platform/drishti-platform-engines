@@ -45,7 +45,8 @@ def _run(tmp_path, ref, rows=(1.0, 2.0, 4.0), **args):
 
 def test_the_engine_dispatches_by_reference_and_cuts_to_the_declared_columns(tmp_path):
     result, seen = _run(tmp_path, "fnpack/path-sum@1", scale=2.0)
-    t = result.tables["result"]
+    assert result.files == ["result.arrow"] and not result.tables      # one Arrow IPC file, which the host maps
+    t = pa.ipc.open_file(pa.memory_map(str(tmp_path / "r1" / "out" / "result.arrow"))).read_all()
     assert t.column_names == ["SUM", "WORST"]                       # EXTRA is dropped
     assert t.to_pydict() == {"SUM": [14.0], "WORST": [1.0]}
     assert seen == [{"done": 500, "of": 1000, "words": "halfway"}]

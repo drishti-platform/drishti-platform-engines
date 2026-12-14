@@ -73,6 +73,12 @@ def __getattr__(name):
     raise AttributeError(name)
 
 
+def open_file_buffer(buf) -> "pyarrow.Table":
+    """An Arrow IPC *file* held in ``buf`` (a pyarrow buffer: a map of the host's file) as a table; nothing is copied for uncompressed data."""
+    pa = __getattr__("pa")
+    return pa.ipc.open_file(pa.BufferReader(buf)).read_all()
+
+
 def read(source) -> "pyarrow.Table":
     """A table file (a path) or Arrow stream bytes as a ``pyarrow.Table``; a path is memory-mapped, so the numbers are not copied."""
     pa = __getattr__("pa")
@@ -97,6 +103,19 @@ def write_file(table: "pyarrow.Table", path) -> None:
     """``table`` as a table file at ``path``."""
     pa = __getattr__("pa")
     with pa.OSFile(str(path), "wb") as sink, pa.ipc.new_stream(sink, table.schema) as w:
+        w.write_table(table, max_chunksize=chunk_rows(table))
+
+
+def write_ipc_file(table: "pyarrow.Table", path) -> None:
+    """``table`` as an Arrow IPC *file* (the random-access format, footer included) at ``path``: uncompressed, batches of :func:`chunk_rows`, and
+    one dictionary per dictionary column (the file format has no delta dictionaries), so the host can map it and read it in place. The
+    parent folder is made. The stream format of :func:`write_file` stays the format of the other hand-overs."""
+    import os
+    pa = __getattr__("pa")
+    if any(pa.types.is_dictionary(f.type) for f in table.schema):
+        table = table.unify_dictionaries()
+    os.makedirs(os.path.dirname(os.path.abspath(str(path))), exist_ok=True)
+    with pa.OSFile(str(path), "wb") as sink, pa.ipc.new_file(sink, table.schema) as w:
         w.write_table(table, max_chunksize=chunk_rows(table))
 
 

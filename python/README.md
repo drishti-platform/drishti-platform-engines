@@ -78,7 +78,7 @@ def path_sum(ctx, values):
   that it equals the manifest and turns the function off, in words, when it does not.
 * The function gets `ctx` first, then each declared input (a `pyarrow.Table`, memory-mapped) and each declared parameter as keywords. It returns a
   `pyarrow.Table`: the declared columns are kept in the declared order, extra columns are dropped, a missing column or one of another Arrow type
-  is `PYT-4003` naming the column. Types are `float64`, `int64`, `bool`, `utf8`.
+  is `PYT-4003` naming the column. The result is written once, as one Arrow IPC *file* (`out/result.arrow`), which the host maps and reads in place. The type words are the table under "Types" below.
 * `ctx.request_id`, `ctx.function`, `ctx.scratch`, `ctx.params` (read only), `ctx.progress(fraction, words)`, `ctx.cancelled()`, `ctx.log`
   (a logger named `drishti.fn.<pack>.<name>` on standard error; the host logs it under `drishti.fn.<pack>`), and `ctx.call(ref, frames, **params)`.
 * `ctx.call("vector-stats/row-mad@1.0", {"values": table}, k=2)` calls a Java function of the catalogue as the person this call runs for
@@ -130,6 +130,36 @@ not `pure` is refused there). The tutorial's code is the compute-demo pack's fun
   switches it on again (Admin → Compute → Functions)`. It stays off until an administrator switches it on again (Admin → Compute → Functions, or
   `python tools/drishti.py compute functions clear <ref> --reason <why>`) or the server restarts. A pack's package check can be run again the
   same way (`compute functions check <pack> --reason <why>`).
+
+**Large inputs without copies.** An input a function declares with `mapped: true` (and `rows: unbounded`) may be handed over as a *lease*: a file
+the host owns, which the worker opens read-only and maps, so the function reads the host's bytes in place. The function cannot tell: it still
+gets `values` as a `pyarrow.Table`.
+
+* Two kinds: an Arrow IPC *file* (uncompressed, little-endian, at most one dictionary a column) and a raw row-major FLOAT64 matrix (the host's hot
+  P&L file: a table with one column `VALUES: list_float64[width]`). A FLOAT32 matrix is refused in words.
+* A lease may name a row range (`table.slice`: no copy) or an ascending row index (`table.take`: a copy of the selected rows only, nothing else).
+* `ctx.mapped(name)` is the whole mapped table without the row index and `ctx.rows(name)` the index (an int32 array, or None): for a function that picks
+  its own rows. When the rows are the viewer's row subset, `ctx.mapped` is refused ("input m is this viewer's row subset; the whole table is not handed
+  over"). A function never gets the path of a leased file: the worker opens it before its sandbox closes and the sandbox holds no rule for it.
+* The worker looks at the file again before it answers: one rewritten in place during the call ends the call `PYT-4002` ("the leased file m changed while it
+  was read"), never a wrong number. Only a pack function gets a lease, and never a caller whose view masks or hides a column of the file.
+* The memory limit counts anonymous memory, not the mapped file, so a function may read a store far larger than its `memory`.
+* A result is one Arrow IPC file of batches of at most 65,536 rows and 8 MB, with a dictionary a column only when the output declares `dict_utf8`.
+  The host maps it too, and a Java caller may pass it on as the next call's lease without a copy (`FunctionResult.input`).
+
+**Types.** One table, for `inputs`, `output` and `params` (a parameter is a scalar: `float64`, `int64`, `bool`, `utf8`).
+
+| Word | Arrow (pyarrow) | Java carrier of an engine's `Columns` | Nulls |
+|---|---|---|---|
+| `float64` | `float64` | `DoubleBuffer` | a validity bitmap; a mapped column with nulls is refused by `numbers()` ("read validity()") |
+| `int64` | `int64` | `LongBuffer` | validity bitmap |
+| `bool` | `bool` | flag, a cell at a time | validity bitmap |
+| `utf8` | `string` | text, a cell at a time | validity bitmap |
+| `date32` | `date32` | text (ISO date), a cell at a time | validity bitmap |
+| `timestamp_us_utc` | `timestamp[us, UTC]` (no other zone) | text (ISO-8601 `Z`), a cell at a time | validity bitmap |
+| `decimal128(p,s)` | `decimal128(p, s)`, p 1 to 38, s 0 to p | text (the plain digits), a cell at a time | validity bitmap |
+| `dict_utf8` | `dictionary<int32, string>` | `codes` and `dictionary` | validity bitmap |
+| `list_float64[w]` | `fixed_size_list<float64>[w]`, w 1 to 100,000 | `list(column, row)` and `listValues` | a null row |
 
 **Where its log goes.** `ctx.log` writes one line per message to standard error, tagged `fn|drishti.fn.<pack>|<function>|<request>|<message>`; the host
 logs it under the logger the line names (dotted lower-case words only), `drishti.fn.<pack>`, as `<request> <function>: <message>`, so an operator sets a level per pack. Any other line of the

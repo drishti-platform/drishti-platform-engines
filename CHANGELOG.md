@@ -3,6 +3,8 @@
 
 ## 0.4.0-SNAPSHOT (i11)
 
+- **Mapped inputs, IPC-file results and the type words (M8 phase 2).** `contract.Inputs` takes the request's leases: the worker opens each host file before its sandbox closes (`guard.open_leases`) and maps it read-only (`table()` is zero copy for an Arrow file, a FLOAT64 matrix and a row range; a row index copies the selected rows only); a mapped input has no path; the leases are checked again before the answer (`PYT-4002` when a file changed); `Ctx.mapped`/`Ctx.rows`. `FunctionEngine` writes its result once as an Arrow IPC file (`frames.write_ipc_file(table, path)`). `manifest.TYPES`/`type_of` add `date32`, `timestamp_us_utc`, `decimal128(p,s)`, `dict_utf8`, `list_float64[w]`. README: leases and the type reference.
+
 - **A function's log line is tagged for the host (M9 P5).** `Ctx.log` writes `fn|drishti.fn.<pack>|<function>|<request>|<message>` to standard error; the host routes it to the logger the line names. `python/README.md` gains "When a function fails" (the retry and switch-off rules) and "Where its log goes".
 
 - **The memory limit is resident private memory (M8 phase 1).** `memory-mb` of the python engine and its pools now counts the anonymous, shared-memory and swapped pages of one request (fork) or of a worker (warm); clean pages of mapped files no longer count (looser than before). A fork child over the limit is killed by the worker's parent and the call ends `PYT-2072` "resident memory above the limit of N MB"; the ready line gains `cgroup=yes|no` (reported, never used).

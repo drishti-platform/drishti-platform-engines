@@ -111,15 +111,16 @@ class Worker:
         self.cancelled = False
 
     # ------------------------------------------------------------------------------------------------------- one call
-    def execute(self, call_id: int, msg: dict) -> None:
-        """Runs one call and sends its result or error (in the fork child, or in this process when warm)."""
+    def execute(self, call_id: int, msg: dict, mapped: dict | None = None, fds: dict | None = None) -> None:
+        """Runs one call and sends its result or error (in the fork child, or in this process when warm). ``mapped`` are the request's leases
+        (without their paths) and ``fds`` their open descriptors, made before the sandbox closed; the call's inputs own and close them."""
         rid = msg["id"]
         scratch = msg["scratch"]
         req = contract.Request(id=rid, kind=msg.get("kind", ""), params=msg.get("params") or {}, user=msg.get("user", ""),
                                roles=tuple(msg.get("roles") or ()), view_signature=msg.get("viewSignature", ""),
                                cls=msg.get("cls", "interactive"), seed=int(msg.get("seed") or 0), scratch=scratch,
                                chunk=msg.get("chunk"))
-        inputs = contract.Inputs(scratch, msg.get("inputs") or {})
+        inputs = contract.Inputs(scratch, msg.get("inputs") or {}, mapped, fds)
 
         def report(d):
             done, of = d.get("done"), d.get("of")
@@ -137,6 +138,11 @@ class Worker:
             if kinds and req.kind not in kinds:
                 raise contract.ComputeError(f"the engine computes {', '.join(kinds)}, not '{req.kind}'")
             result = eng.compute(req, inputs, progress)
+            if fds:                                            # a store rewritten in place during the call must never give a silent wrong number
+                try:
+                    guard.check_leases(mapped, fds)
+                except PermissionError as e:
+                    raise contract.ComputeError(str(e)) from None
             self.ch.result(call_id, _body(self._answer(scratch, result)))
         except contract.ComputeError as e:
             self.ch.error(call_id, _E_REFUSED, str(e))
@@ -217,12 +223,18 @@ class Worker:
                 os.close(go_r)
                 signal.signal(signal.SIGTERM, signal.SIG_DFL)
                 os.chdir(msg["scratch"])
-                guard.set_limits(self.memory, int(msg.get("cpuSeconds") or self.cpu_seconds), mapped=0)
+                leases = msg.pop("mapped", None) or {}
+                guard.set_limits(self.memory, int(msg.get("cpuSeconds") or self.cpu_seconds), mapped=sum(int(x["size"]) for x in leases.values()))
+                fds, refusal = _open_leases(leases)               # before the sandbox: its rules hold no path of the host's, so code can never reopen one
+                mapped = _without_paths(leases)
                 self.sandbox.scratch = msg["scratch"]
-                if self.isolate == "strict":
-                    guard.restrict_files(msg["scratch"])          # the kernel's own rule (Landlock), before any engine code
-                self.sandbox.install()
-                self.execute(call.id, msg)
+                if refusal is None:
+                    if self.isolate == "strict":
+                        guard.restrict_files(msg["scratch"])      # the kernel's own rule (Landlock), before any engine code
+                    self.sandbox.install()
+                    self.execute(call.id, msg, mapped, fds)
+                else:
+                    self.ch.error(call.id, _E_REFUSED, refusal)
                 os.write(ans_w, b"1")                              # the answer (result or error) is out
             except BaseException:  # noqa: BLE001 - the child must never return into the parent's loop
                 code = 70
@@ -271,7 +283,12 @@ class Worker:
         try:
             os.chdir(msg["scratch"])
             self.sandbox.scratch = msg["scratch"]
-            self.execute(call.id, msg)
+            leases = msg.pop("mapped", None) or {}
+            fds, refusal = _open_leases(leases)
+            if refusal is None:
+                self.execute(call.id, msg, _without_paths(leases), fds)
+            else:
+                self.ch.error(call.id, _E_REFUSED, refusal)
         finally:
             set_host_call(None)
             self.sandbox.scratch = None
@@ -304,6 +321,21 @@ class Worker:
             finally:
                 self.ch.running(None)
         return 0
+
+
+def _open_leases(leases: dict) -> tuple[dict, str | None]:
+    """The descriptors of the request's leases (:func:`guard.open_leases`), or ``({}, words)`` when one cannot be opened or is not the file the host checked."""
+    try:
+        return guard.open_leases(leases), None
+    except PermissionError as e:
+        return {}, str(e)
+    except OSError as e:
+        return {}, f"a leased file could not be opened ({e.strerror or e})"
+
+
+def _without_paths(leases: dict) -> dict:
+    """The leases as the call's code may see them: no path of the host's (the descriptor is the only way to the bytes)."""
+    return {name: {k: v for k, v in lease.items() if k != "path"} for name, lease in leases.items()}
 
 
 def _die_with_parent(parent: int) -> None:
