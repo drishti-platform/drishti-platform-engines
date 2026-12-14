@@ -3,6 +3,7 @@
 
 ## 0.4.0-SNAPSHOT (i11)
 
+- **No Drishti Quant in the platform engines (M5).** `MathFunctionsNamesTest` also asserts that the math provider's sources never name `drishtiplatform.quant` (Drishti Quant, drishti-risk `risk-quant`): finance measures are declared by the Risk engines, not mapped here.
 - **Drishti Math functions (M3).** The analytics engine's new `MathFunctions` Rachana provider gives 18 functions, each one Drishti Math call (provided, the host's one copy): `t_test`, `f_test`, `z_test`, `chisq_test`, `ks_test`, `jarque_bera_test`, `mad`, `huber_location`, `winsorize`, `theil_sen_slope`, `theil_sen_intercept`, `spearman`, `ewma`, `autocorr`, `gev_dist`, `gev_inv`, `gpd_dist`, `gpd_inv`. Results equal the direct calls bit for bit; nulls are skipped, pairs kept together, masks carried.
 
 Every engine descriptor and jar is 0.4.0. The Python worker package is the one Python runtime of the platform (M6).

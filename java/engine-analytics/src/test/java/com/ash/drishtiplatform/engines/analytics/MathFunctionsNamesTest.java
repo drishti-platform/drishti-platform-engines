@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-/** The provider's names: Core's never, the pivot engine's never, no finance word, and Drishti Math's quant package never imported. */
+/** The provider's names: Core's never, the pivot engine's never, no finance word, and neither Drishti Math's quant package nor Drishti Quant imported. */
 class MathFunctionsNamesTest {
     private static final List<String> NAMES = new MathFunctions().functions().stream().map(FunctionProvider.Provided::name).toList();
 
@@ -63,7 +63,7 @@ class MathFunctionsNamesTest {
     void theSourcesImportNoQuantPackage() throws Exception {
         Path dir = Path.of("src/main/java/com/ash/drishtiplatform/engines/analytics/rachana");
         for (String f : List.of("MathFunctions.java", "MathArgs.java")) {
-            assertThat(Files.readString(dir.resolve(f))).as(f).doesNotContain("math.quant");
+            assertThat(Files.readString(dir.resolve(f))).as(f).doesNotContain("math.quant").doesNotContain("drishtiplatform.quant");
         }
     }
 }
