@@ -251,7 +251,7 @@ class Worker:
         elif os.WEXITSTATUS(status) != 0:
             self.ch.error(call.id, _E_CRASHED, f"the computation crashed (exit code {os.WEXITSTATUS(status)})")
         elif not answered:
-            self.ch.error(call.id, _E_CRASHED, "the computation ended without an answer")
+            self.ch.error(call.id, _E_CRASHED, "the computation crashed (it ended without an answer)")
 
     def run_warm(self, call) -> None:
         msg = json.loads(call.body.decode("utf-8"))
