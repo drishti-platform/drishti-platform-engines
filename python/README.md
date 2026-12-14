@@ -80,7 +80,7 @@ def path_sum(ctx, values):
   `pyarrow.Table`: the declared columns are kept in the declared order, extra columns are dropped, a missing column or one of another Arrow type
   is `PYT-4003` naming the column. Types are `float64`, `int64`, `bool`, `utf8`.
 * `ctx.request_id`, `ctx.function`, `ctx.scratch`, `ctx.params` (read only), `ctx.progress(fraction, words)`, `ctx.cancelled()`, `ctx.log`
-  (a logger named `drishti.fn.<pack>.<name>` on standard error), and `ctx.call(ref, frames, **params)`.
+  (a logger named `drishti.fn.<pack>.<name>` on standard error; the host logs it under `drishti.fn.<pack>`), and `ctx.call(ref, frames, **params)`.
 * `ctx.call("vector-stats/row-mad@1.0", {"values": table}, k=2)` calls a Java function of the catalogue as the person this call runs for
   (wire frames 9 and 10 of the worker channel: the host answers inside the call's deadline); the answer is a table or a scalar, and a refusal is a
   `ComputeError` in the host's words. A Python target is refused ("ctx.call reaches Java functions only").
@@ -119,5 +119,20 @@ example `pip install --no-index --find-links <wheel folder> "numpy>=1.26"`. Noth
 **4. Switch it on and call it.** `compute.enabled: true` (it is off as shipped: every function is then listed off with "compute is off"). Then
 in a Sutra expression `call('compute-demo/path-sum@1', {values: $.STRIPS[*]})` returns the records, as the person who asks (a function that is
 not `pure` is refused there). The tutorial's code is the compute-demo pack's function, run by `PythonFunctionsTest`.
+
+**5. When a function fails.** The host applies two rules, per function reference and per node, in memory:
+
+* **Retry.** A function declared `pure: true` whose worker crashed (the process exited) is run once more in the same call; the audit line says
+  `ok retried` or `failed <code> retried`. A time-out, a limit passed, the function's own error and a refusal are never retried; nor is a function
+  that is not pure.
+* **Switch-off.** A crash, a limit passed or a time-out counts one; any answered call (a result, or the function's own error) sets the count back to 0.
+  At three in a row the function is off, with the words `switched off after 3 failures in a row (last: <code> <words>) at <time>; an administrator
+  switches it on again (Admin → Compute → Functions)`. It stays off until an administrator switches it on again (Admin → Compute → Functions, or
+  `python tools/drishti.py compute functions clear <ref> --reason <why>`) or the server restarts. A pack's package check can be run again the
+  same way (`compute functions check <pack> --reason <why>`).
+
+**Where its log goes.** `ctx.log` writes one line per message to standard error, tagged `fn|drishti.fn.<pack>|<function>|<request>|<message>`; the host
+logs it under the logger the line names (dotted lower-case words only), `drishti.fn.<pack>`, as `<request> <function>: <message>`, so an operator sets a level per pack. Any other line of the
+worker's standard error is logged under the worker's name.
 
 The worker flag is `--functions FILE` (the manifest the host wrote); its ready words gain `functions=<on>/<declared>`.
