@@ -34,29 +34,31 @@ import java.util.Map;
  */
 final class Sdk {
 
-    /** The package's files, relative to the resource folder {@value #RESOURCES} (a test checks the list against the sources). */
-    static final List<String> FILES = List.of(
-            "drishti_engine_python/__init__.py",
-            "drishti_engine_python/frames.py",
-            "drishti_engine_python/contract.py",
-            "drishti_engine_python/engine.py",
-            "drishti_engine_python/items.py",
-            "drishti_engine_python/pivot_fn.py",
-            "drishti_engine_python/worker.py",
-            "drishti_engine_python/samples/__init__.py",
-            "drishti_engine_python/samples/vectors.py",
-            "drishti_engine_python/samples/paths.py");
+    /** The index of the package's files: one per line, relative to {@value #RESOURCES}, the one list both hosts read (python/worker/src/index.txt). */
+    static final String INDEX = "index.txt";
 
     static final String RESOURCES = "engine-python-worker/";
 
     private Sdk() {
     }
 
+    /** The package's files, read from the index in the resource folder. */
+    static List<String> files(ClassLoader from) {
+        try (InputStream in = from.getResourceAsStream(RESOURCES + INDEX)) {
+            if (in == null) {
+                throw new IllegalStateException("the worker package's index " + INDEX + " is missing from the python engine's JAR");
+            }
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().map(String::strip).filter(l -> !l.isEmpty()).toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     /** Extracts the package under {@code sdkRoot} (if not there yet) and returns the folder to put on the module path. */
     static Path install(Path sdkRoot, ClassLoader from) {
         Map<String, byte[]> files = new LinkedHashMap<>();
         StringBuilder all = new StringBuilder();
-        for (String f : FILES) {
+        for (String f : files(from)) {
             try (InputStream in = from.getResourceAsStream(RESOURCES + f)) {
                 if (in == null) {
                     throw new IllegalStateException("the worker file " + f + " is missing from the python engine's JAR");

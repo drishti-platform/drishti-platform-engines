@@ -5,7 +5,7 @@
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
-  <parent><groupId>com.ash.drishtiplatform.engines</groupId><artifactId>engines-python-parent</artifactId><version>0.3.0</version></parent>
+  <parent><groupId>com.ash.drishtiplatform.engines</groupId><artifactId>engines-python-parent</artifactId><version>0.4.0-SNAPSHOT</version></parent>
   <artifactId>engines-python</artifactId>
   <name>Drishti Engines: python engine (one self-contained JAR)</name>
   <description>The python engine as a host loads it: ONE JAR with the descriptor, the Python worker package, the process-pool binding (PythonEngine, registered in META-INF/services like every engine), and no Arrow code at all: tables travel as the host's table files (engine API 0.1.3, EngineContext.tableFiles()) and the worker reads and writes them with pyarrow. engine-api and tools-xlsx are provided by the host. The binding starts no process: the host's worker seam does.</description>
@@ -27,13 +27,25 @@
       <resource>
         <directory>../worker/src</directory>
         <targetPath>engine-python-worker</targetPath>
-        <includes><include>drishti_engine_python/**/*.py</include></includes>
+        <includes><include>drishti_engine_python/**/*.py</include><include>index.txt</include></includes>
       </resource>
     </resources>
     <plugins>
       <plugin>
         <artifactId>maven-jar-plugin</artifactId>
         <configuration><archive><manifestEntries><Engine-Api>0.1.3</Engine-Api></manifestEntries></archive></configuration>
+        <executions>
+          <!-- the worker package alone (resources only, no class): what a host that links the package reads from its class path; the plain JAR still carries it for the engine's own host -->
+          <execution>
+            <id>worker-package</id>
+            <phase>package</phase>
+            <goals><goal>jar</goal></goals>
+            <configuration>
+              <classifier>worker</classifier>
+              <includes><include>engine-python-worker/**</include></includes>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <artifactId>maven-surefire-plugin</artifactId>

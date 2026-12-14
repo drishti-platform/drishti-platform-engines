@@ -7,7 +7,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>com.ash.drishtiplatform.engines</groupId>
   <artifactId>engines-python-parent</artifactId>
-  <version>0.3.0</version>
+  <version>0.4.0-SNAPSHOT</version>
   <packaging>pom</packaging>
   <name>Drishti Engines: python (the one self-contained python engine JAR)</name>
   <modules>
