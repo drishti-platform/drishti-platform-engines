@@ -41,7 +41,7 @@ class MathFunctionsTest {
 
     private static Object call(String name, Object... args) {
         FunctionProvider.Provided p = new MathFunctions().functions().stream().filter(f -> f.name().equals(name)).findFirst().orElseThrow();
-        return p.function().apply(List.of(args), null);
+        return p.function().apply(java.util.Arrays.asList(args), null);
     }
 
     private static Node list(double... v) {

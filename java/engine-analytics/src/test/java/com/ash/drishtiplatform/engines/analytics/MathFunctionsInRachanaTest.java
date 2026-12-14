@@ -35,7 +35,7 @@ import org.junit.jupiter.api.Test;
 class MathFunctionsInRachanaTest {
     private static Object eval(String expr) {
         Profile drishti = Profile.named("drishti").functions(new EngineFunctions(), new MathFunctions()).build();
-        Rachana r = Rachana.with(RachanaOptions.defaults(), drishti);
+        Rachana r = Rachana.with(RachanaOptions.DEFAULTS, drishti);
         return r.compiler().compile(expr).eval(EvalContext.of(Node.nullValue(), Formats.defaults()));
     }
 

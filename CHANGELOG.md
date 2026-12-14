@@ -3,6 +3,8 @@
 
 ## 0.4.0-SNAPSHOT (i11)
 
+- **Drishti Math functions (M3).** The analytics engine's new `MathFunctions` Rachana provider gives 18 functions, each one Drishti Math call (provided, the host's one copy): `t_test`, `f_test`, `z_test`, `chisq_test`, `ks_test`, `jarque_bera_test`, `mad`, `huber_location`, `winsorize`, `theil_sen_slope`, `theil_sen_intercept`, `spearman`, `ewma`, `autocorr`, `gev_dist`, `gev_inv`, `gpd_dist`, `gpd_inv`. Results equal the direct calls bit for bit; nulls are skipped, pairs kept together, masks carried.
+
 Every engine descriptor and jar is 0.4.0. The Python worker package is the one Python runtime of the platform (M6).
 
 - **The worker takes the framework's features.** `--threads`, `--path` and `--host-site` (applied before the pyarrow check), the progress detail as the host's JSON document, a crashed call that says `the computation crashed (it ended without an answer)`, and `pivot_fn` served over the supervisor's channel (a call carries its code, loaded once per worker).
