@@ -1,6 +1,12 @@
 <!-- Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Drishti Engines. Proprietary: see LICENSE. -->
 # Changelog
 
+## 0.4.0-SNAPSHOT (i11)
+
+Every engine descriptor and jar is 0.4.0. The Python worker package is the one Python runtime of the platform (M6).
+
+- **The worker takes the framework's features.** `--threads`, `--path` and `--host-site` (applied before the pyarrow check), the progress detail as the host's JSON document, a crashed call that says `the computation crashed (it ended without an answer)`, and `pivot_fn` served over the supervisor's channel (a call carries its code, loaded once per worker).
+- **One list, one artifact for both hosts.** `python/worker/src/index.txt` lists the package; `engines-python` has a resources-only `worker` classifier jar; the engine's `Sdk` reads the index.
 ## 0.3.0 (2026-12-12)
 
 Every engine descriptor and jar is 0.3.0; builds on Drishti API 0.10.0 (engine API contract 0.1.3), Tools 1.2.0 and Rachana 1.8.0. A minor step before 1.0: the aggregate functions' SQL form moves to `SqlAggFunction` (below), which changes what a plug-in compiles against.
