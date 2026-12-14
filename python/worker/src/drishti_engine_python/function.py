@@ -61,7 +61,7 @@ def _logger(pack: str, name: str, request_id: str) -> logging.Logger:
     log = logging.getLogger(f"drishti.fn.{pack}.{name}")
     if not log.handlers:
         h = logging.StreamHandler(sys.stderr)
-        h.setFormatter(logging.Formatter("%(request)s %(pack)s %(function)s %(message)s"))
+        h.setFormatter(logging.Formatter("fn|%(pack)s|%(function)s|%(request)s|%(message)s"))
         log.addHandler(h)
         log.propagate = False
         log.setLevel(logging.INFO)
