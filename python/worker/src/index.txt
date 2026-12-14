@@ -2,7 +2,10 @@ drishti_engine_python/__init__.py
 drishti_engine_python/contract.py
 drishti_engine_python/engine.py
 drishti_engine_python/frames.py
+drishti_engine_python/function.py
 drishti_engine_python/items.py
+drishti_engine_python/manifest.py
+drishti_engine_python/packages.py
 drishti_engine_python/pivot_fn.py
 drishti_engine_python/samples/__init__.py
 drishti_engine_python/samples/paths.py

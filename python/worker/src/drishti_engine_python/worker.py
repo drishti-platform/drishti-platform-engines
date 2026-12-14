@@ -47,7 +47,8 @@ import warnings
 import channel  # the supervisor's wire (boot.py puts its folder first on the path)
 import guard  # the supervisor's sandbox
 
-from . import __version__, contract, frames
+from . import __version__, contract, frames, manifest
+from .function import HOST_TIMEOUT, set_host_call  # the module, not the package's `function` (the decorator)
 
 _OUT_NAME = "out"
 _E_REFUSED = "PYT-4002"     # the code refused the request in words (a typed ComputeError)
@@ -198,6 +199,8 @@ class Worker:
         msg = json.loads(call.body.decode("utf-8"))
         go_r, go_w = os.pipe()
         ans_r, ans_w = os.pipe()
+        cb_r, cb_w = os.pipe()                                 # the host's answers to the child's host calls (wire types 9 and 10)
+        self.ch.relay_answers(call.id, cb_w)
         self.cancelled = False
         parent = os.getpid()
         pid = os.fork()
@@ -207,6 +210,9 @@ class Worker:
                 _die_with_parent(parent)
                 os.close(go_w)
                 os.close(ans_r)
+                os.close(cb_w)
+                proto_fd, cid = self.ch.fileno(), call.id
+                set_host_call(lambda name, body: channel.host_call_fd(proto_fd, cb_r, cid, name, body, HOST_TIMEOUT))
                 os.read(go_r, 1)  # wait until the parent has said "started": frames never interleave
                 os.close(go_r)
                 signal.signal(signal.SIGTERM, signal.SIG_DFL)
@@ -229,12 +235,15 @@ class Worker:
                 os._exit(code)
         os.close(go_r)
         os.close(ans_w)
+        os.close(cb_r)
         self.child = pid
         self.ch.started(call.id, pid)
         os.write(go_w, b"g")
         os.close(go_w)
         _, status = os.waitpid(pid, 0)
         self.child = 0
+        self.ch.relay_answers(call.id, None)
+        os.close(cb_w)
         answered = os.read(ans_r, 1) == b"1"
         os.close(ans_r)
         if self.cancelled:
@@ -256,11 +265,13 @@ class Worker:
     def run_warm(self, call) -> None:
         msg = json.loads(call.body.decode("utf-8"))
         self.cancelled = False
+        set_host_call(lambda name, body: self.ch.host_call(call.id, name, body, HOST_TIMEOUT), lambda: self.cancelled)
         try:
             os.chdir(msg["scratch"])
             self.sandbox.scratch = msg["scratch"]
             self.execute(call.id, msg)
         finally:
+            set_host_call(None)
             self.sandbox.scratch = None
             try:
                 os.chdir(self.home)
@@ -275,7 +286,9 @@ class Worker:
         if warm:
             guard.start_watchdog(self.memory)
             self.sandbox.install()  # after the engines' imports, before any call
-        self.ch.ready(mode=self.mode, sdk=__version__, isolation=self.isolate, **self.isolation,
+        loaded = manifest.loaded()
+        extra = {"functions": f"{sum(1 for e in loaded.values() if e.fn is not None)}/{len(loaded)}"} if self.args.functions else {}
+        self.ch.ready(mode=self.mode, sdk=__version__, isolation=self.isolate, **self.isolation, **extra,
                       engines=",".join(f"{k}={'+'.join(getattr(v, 'kinds', ()) or ())}" for k, v in self.engines.items()))
         for call in self.ch.calls(on_cancel=self.on_cancel):
             self.ch.running(call)
@@ -340,6 +353,7 @@ def main(argv=None) -> int:
     p.add_argument("--host-site", action="store_true", help="put the node Python's own site-packages after everything else on the module path")
     p.add_argument("--engines", required=True, help="module:Class[,module:Class...]")
     p.add_argument("--path", action="append", default=[], help="a folder put on the module path (a locked environment's libraries, an administrator's engines)")
+    p.add_argument("--functions", default=None, help="the manifest (JSON) of a pack's functions, written by the host (functions pools only)")
     args = p.parse_args(argv)
     if args.threads > 0:
         cap_threads(args.threads)                             # before any engine import: OpenBLAS reads its variable when it loads
@@ -377,6 +391,8 @@ def main(argv=None) -> int:
         return 3
     ch = channel.Channel(stdout=proto)
     try:
+        if args.functions:                                     # the pack's functions: imported once here, checked against the manifest
+            manifest.activate(args.functions, args.path)
         worker = Worker(args, ch, settings, isolation)
     except BaseException as e:  # noqa: BLE001 - say why, then stop
         sys.stderr.write(traceback.format_exc())

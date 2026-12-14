@@ -20,5 +20,6 @@ environment provides them. Runs in any interpreter of 3.10 or later."""
 __version__ = "1.0.0"
 
 from .contract import ComputeError, Engine, Inputs, Progress, Request, Result, register_cache  # noqa: E402
+from .function import Ctx, function  # noqa: E402
 
-__all__ = ["ComputeError", "Engine", "Inputs", "Progress", "Request", "Result", "__version__", "register_cache"]
+__all__ = ["ComputeError", "Ctx", "Engine", "Inputs", "Progress", "Request", "Result", "__version__", "function", "register_cache"]
