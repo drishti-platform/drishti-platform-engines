@@ -45,6 +45,28 @@ def asks_host(ctx, values):
     return pa.table({"SUM": pa.array([float(t.num_rows)], pa.float64()), "WORST": pa.array([0.0], pa.float64())})
 
 
+@function(name="matrix-sum", version=1)
+def matrix_sum(ctx, m):
+    flat = pc.list_flatten(m["VALUES"])
+    return pa.table({"SUM": pa.array([pc.sum(flat).as_py()], pa.float64()), "WORST": pa.array([pc.min(flat).as_py()], pa.float64())})
+
+
+@function(name="whole-sum", version=1)
+def whole_sum(ctx, m):
+    flat = pc.list_flatten(ctx.mapped("m")["VALUES"])
+    return pa.table({"SUM": pa.array([pc.sum(flat).as_py()], pa.float64()), "WORST": pa.array([0.0], pa.float64())})
+
+
+@function(name="open-path", version=1)
+def open_path(ctx, m, path=""):
+    try:
+        open(path, "rb").close()
+        opened = 1.0
+    except OSError:
+        opened = 0.0
+    return pa.table({"SUM": pa.array([opened], pa.float64()), "WORST": pa.array([0.0], pa.float64())})
+
+
 def undecorated(ctx, values):
     return None
 
@@ -54,13 +76,14 @@ def mismatch(ctx, values):
     return None
 '''
 
+MATRIX = {"m": {"columns": {"VALUES": "list_float64[4]"}, "maxRows": 1000000}}
 OUT = {"SUM": "float64", "WORST": "float64"}
 
 
-def fn(name, entry, version=1, pure=False, needs=()):
+def fn(name, entry, version=1, pure=False, needs=(), inputs=None, params=None):
     return {"ref": f"fnpack/{name}@{version}", "name": name, "version": version, "entry": entry, "title": name, "kind": "table",
             "pure": pure, "mergeable": False, "pool": "functions", "needs": list(needs),
-            "inputs": {"values": {"columns": {"PNL": "float64"}, "maxRows": 50000}}, "params": {}, "output": OUT}
+            "inputs": inputs or {"values": {"columns": {"PNL": "float64"}, "maxRows": 50000}}, "params": params or {}, "output": OUT}
 
 
 def write(tmp_path, functions=None, requires=(), version_range=""):
@@ -71,7 +94,9 @@ def write(tmp_path, functions=None, requires=(), version_range=""):
     (py / "fnpack" / "ops.py").write_text(OPS)
     functions = functions if functions is not None else [
         fn("path-sum", "fnpack.ops:path_sum", pure=True), fn("wrong-type", "fnpack.ops:wrong_type"),
-        fn("missing-col", "fnpack.ops:missing_col"), fn("asks-host", "fnpack.ops:asks_host")]
+        fn("missing-col", "fnpack.ops:missing_col"), fn("asks-host", "fnpack.ops:asks_host"),
+        fn("matrix-sum", "fnpack.ops:matrix_sum", inputs=MATRIX), fn("whole-sum", "fnpack.ops:whole_sum", inputs=MATRIX),
+        fn("open-path", "fnpack.ops:open_path", inputs=MATRIX, params={"path": {"type": "utf8"}})]
     m = {"pack": "fnpack", "dir": str(py), "versionRange": version_range, "requires": list(requires), "functions": functions}
     path = tmp_path / "fnpack.json"
     path.write_text(json.dumps(m, sort_keys=True))

@@ -24,20 +24,34 @@ from __future__ import annotations
 
 import importlib
 import json
+import re
 import sys
 from dataclasses import dataclass
 from typing import Any, Callable
 
 from . import contract
 
-#: The one word table of the SDK: the type words of columns and parameters, to Arrow types (looked up lazily: no pyarrow on import).
-TYPE_WORDS = ("float64", "int64", "bool", "utf8")
+#: The one word table of the SDK: the type words of columns and parameters (looked up lazily: no pyarrow on import). The parameterised
+#: words are ``decimal128(p,s)`` (precision 1 to 38, scale 0 to p) and ``list_float64[w]`` (a fixed size list of w float64, w 1 to 100,000).
+TYPES = ("float64", "int64", "bool", "utf8", "date32", "timestamp_us_utc", "dict_utf8", "decimal128(p,s)", "list_float64[w]")
+_DECIMAL = re.compile(r"decimal128\(\s*([1-9]|[1-3][0-9])\s*,\s*([0-9]|[1-3][0-9])\s*\)")
+_LIST = re.compile(r"list_float64\[([1-9][0-9]{0,4}|100000)\]")
 
 
-def arrow_type(word: str):
-    """The Arrow type of a type word."""
+def type_of(word: str):
+    """The Arrow type of a type word; a :class:`ValueError` in words for a word that is not one."""
     import pyarrow as pa  # noqa: WPS433
-    return {"float64": pa.float64(), "int64": pa.int64(), "bool": pa.bool_(), "utf8": pa.string()}[word]
+    plain = {"float64": pa.float64(), "int64": pa.int64(), "bool": pa.bool_(), "utf8": pa.string(), "date32": pa.date32(),
+             "timestamp_us_utc": pa.timestamp("us", tz="UTC"), "dict_utf8": pa.dictionary(pa.int32(), pa.string())}
+    if word in plain:
+        return plain[word]
+    m = _DECIMAL.fullmatch(word)
+    if m and int(m.group(2)) <= int(m.group(1)) <= 38:
+        return pa.decimal128(int(m.group(1)), int(m.group(2)))
+    m = _LIST.fullmatch(word)
+    if m:
+        return pa.list_(pa.float64(), int(m.group(1)))
+    raise ValueError(f"'{word}' is not a type word (" + ", ".join(TYPES) + ")")
 
 
 @dataclass
@@ -126,7 +140,7 @@ def check_output(table, output_schema: dict):
         if col not in table.column_names:
             raise contract.ComputeError(f"PYT-4003: the function's table has no column {col} (it has {', '.join(table.column_names) or 'none'})")
         have = table.schema.field(col).type
-        if not have.equals(arrow_type(word)):
+        if not have.equals(type_of(word)):
             raise contract.ComputeError(f"PYT-4003: the column {col} is {have}, the function declares {word}")
         names.append(col)
     return table.select(names)

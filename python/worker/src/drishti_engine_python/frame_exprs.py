@@ -208,9 +208,9 @@ def _aggregate(op: str, x: Any, t: str, at: dict) -> Any:
     if op == "n_unique":
         return x.drop_nulls().n_unique().cast(pl.Int64)
     if op in ("first", "last"):
-        return getattr(x, op)()
+        return x.first() if op == "first" else x.last()
     if op in ("min", "max"):
-        r = getattr(x, op)()
+        r = x.min() if op == "min" else x.max()
         if t != "float64":
             return r
         # Polars skips NaN in min and max; the contract's total order puts NaN after every number: a NaN is the max, and the min only when there is no number
@@ -218,7 +218,7 @@ def _aggregate(op: str, x: Any, t: str, at: dict) -> Any:
             return pl.when(x.is_nan().any()).then(pl.lit(math.nan)).otherwise(r)
         return pl.when(x.is_not_nan().any()).then(r).otherwise(x.drop_nulls().first())
     if op in ("std", "var"):
-        return getattr(x, op)(int(at["ddof"]))
+        return x.std(int(at["ddof"])) if op == "std" else x.var(int(at["ddof"]))
     # median and quantile: Polars would answer for a column holding NaN, the contract refuses it
     ok = guard(x.is_nan(), MARKER_NAN).all()
     r = x.median() if op == "median" else x.quantile(float(at["p"]), interpolation="linear")
@@ -237,7 +237,9 @@ def _window(op: str, x: Any, t: str, at: dict) -> Any:
         return x.cast(pl.Float64).rolling_mean(window_size=w, min_samples=w)
     if op == "rolling_std":
         return x.cast(pl.Float64).rolling_std(window_size=w, min_samples=w, ddof=1) if w > 1 else pl.lit(None, dtype=pl.Float64)
-    return getattr(x, op)(window_size=w, min_samples=w)      # rolling_min, rolling_max
+    if op == "rolling_min":
+        return x.rolling_min(window_size=w, min_samples=w)
+    return x.rolling_max(window_size=w, min_samples=w)
 
 
 def probe() -> dict:

@@ -38,6 +38,7 @@ from . import contract, frames, manifest
 _HOST: Callable[[str, bytes], tuple[str, bytes]] | None = None
 _CANCELLED: Callable[[], bool] = lambda: False  # noqa: E731 - replaced by the worker in warm mode
 HOST_TIMEOUT = 60.0
+RESULT_FILE = "result.arrow"
 
 
 def function(name: str, version: int, *, mergeable: bool = False, pure: bool = False, kind: str = "table"):
@@ -61,17 +62,19 @@ def _logger(pack: str, name: str, request_id: str) -> logging.Logger:
     log = logging.getLogger(f"drishti.fn.{pack}.{name}")
     if not log.handlers:
         h = logging.StreamHandler(sys.stderr)
-        h.setFormatter(logging.Formatter("%(request)s %(pack)s %(function)s %(message)s"))
+        h.setFormatter(logging.Formatter("fn|%(hostlogger)s|%(function)s|%(request)s|%(message)s"))
         log.addHandler(h)
         log.propagate = False
         log.setLevel(logging.INFO)
-    return logging.LoggerAdapter(log, {"request": request_id, "pack": pack, "function": name})  # type: ignore[return-value]
+    return logging.LoggerAdapter(log, {"request": request_id, "hostlogger": f"drishti.fn.{pack}", "function": name})  # type: ignore[return-value]
 
 
 class Ctx:
     """What a function is handed first: the request, the scratch folder, the parameters, progress, the log, and :meth:`call`."""
 
-    def __init__(self, req: contract.Request, ref: str, params: dict, progress: contract.Progress, pack: str, name: str):
+    def __init__(self, req: contract.Request, ref: str, params: dict, progress: contract.Progress, pack: str, name: str,
+                 inputs: contract.Inputs | None = None):
+        self._inputs = inputs
         self.request_id = req.id
         self.function = ref
         self.scratch = req.scratch
@@ -79,6 +82,20 @@ class Ctx:
         self._progress = progress
         self._n = 0
         self.log = _logger(pack, name, req.id)
+
+    def mapped(self, name: str) -> "frames.pa.Table":
+        """The mapped table of input ``name`` as the host's file holds it (or its leased row range), without the row index: for a function that
+        reads the whole table and picks its rows itself (:meth:`rows`). Refused when the input is the viewer's row subset: the rest of the
+        table is not for this caller. A copied input has no mapped form (a :class:`ComputeError`)."""
+        if self._inputs is None or not self._inputs.is_mapped(name):
+            raise contract.ComputeError(f"input {name} is not a mapped input")
+        return self._inputs.mapped(name)
+
+    def rows(self, name: str) -> "frames.pa.Array | None":
+        """The row index (an int32 array, ascending) the host leased for mapped input ``name``, or None when every row of the table is meant."""
+        if self._inputs is None or not self._inputs.is_mapped(name):
+            raise contract.ComputeError(f"input {name} is not a mapped input")
+        return self._inputs.rows(name)
 
     def progress(self, fraction: float, words: str = "") -> None:
         """Says how far the function is (0 to 1), with ``words``."""
@@ -129,6 +146,7 @@ class FunctionEngine(contract.Engine):
         args = dict(req.params.get("args") or {})
         kwargs: dict[str, Any] = {name: inputs.table(name) for name in rec.get("inputs", {})}
         kwargs.update(args)
-        ctx = Ctx(req, ref, args, progress, manifest.pack(), rec["name"])
-        table = entry.fn(ctx, **kwargs)
-        return contract.Result(tables={"result": manifest.check_output(table, rec.get("output", {}))})
+        ctx = Ctx(req, ref, args, progress, manifest.pack(), rec["name"], inputs)
+        table = manifest.check_output(entry.fn(ctx, **kwargs), rec.get("output", {}))
+        frames.write_ipc_file(table, os.path.join(req.scratch, "out", RESULT_FILE))           # one Arrow IPC file: the host maps it and reads it in place
+        return contract.Result(files=[RESULT_FILE])

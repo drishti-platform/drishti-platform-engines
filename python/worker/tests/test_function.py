@@ -45,7 +45,8 @@ def _run(tmp_path, ref, rows=(1.0, 2.0, 4.0), **args):
 
 def test_the_engine_dispatches_by_reference_and_cuts_to_the_declared_columns(tmp_path):
     result, seen = _run(tmp_path, "fnpack/path-sum@1", scale=2.0)
-    t = result.tables["result"]
+    assert result.files == ["result.arrow"] and not result.tables      # one Arrow IPC file, which the host maps
+    t = pa.ipc.open_file(pa.memory_map(str(tmp_path / "r1" / "out" / "result.arrow"))).read_all()
     assert t.column_names == ["SUM", "WORST"]                       # EXTRA is dropped
     assert t.to_pydict() == {"SUM": [14.0], "WORST": [1.0]}
     assert seen == [{"done": 500, "of": 1000, "words": "halfway"}]
@@ -72,3 +73,10 @@ def test_ctx_params_are_read_only():
     with pytest.raises(TypeError):
         ctx.params["a"] = 2
     assert ctx.params["a"] == 1 and ctx.request_id == "r" and ctx.function == "p/f@1"
+
+
+def test_ctx_log_writes_the_tagged_line_the_host_routes_by_pack(capsys):
+    ctx = Ctx(Request(id="req9", kind="function", params={}, user="", roles=(), view_signature="", cls="interactive", seed=0, scratch="/x"),
+              "logpack/f@1", {}, Progress(lambda d: None), "logpack", "f")
+    ctx.log.info("hello world")
+    assert capsys.readouterr().err.strip() == "fn|drishti.fn.logpack|f|req9|hello world"

@@ -65,7 +65,7 @@ def test_a_worker_serves_a_good_function_and_answers_pyt_4002_for_a_bad_one(tmp_
         try:
             assert h.ready_words()["functions"] == "1/2"
             good = h.run("function", ENGINE, files={"values": body}, function="fnpack/path-sum@1", args={})
-            assert "result" in good and good["result"]["tables"]["result"].startswith("out/")
+            assert "result" in good and good["result"]["files"] == {"result.arrow": "out/result.arrow"}
             bad = h.run("function", ENGINE, files={"values": body}, function="fnpack/c@1", args={})
             assert bad["error"][0] == "PYT-4002" and "is not decorated with @function" in bad["error"][1]
             again = h.run("function", ENGINE, files={"values": body}, function="fnpack/path-sum@1", args={})

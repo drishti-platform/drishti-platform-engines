@@ -24,7 +24,9 @@ An engine is a class with ``kinds`` (what it can compute) and ``compute(req, inp
 """
 from __future__ import annotations
 
+import mmap
 import os
+import sys
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -85,32 +87,124 @@ class Request:
 
 
 class Inputs:
-    """The request's inputs, read and masked as the viewer by the host, handed over as Arrow files in the scratch folder."""
+    """The request's inputs, read and masked as the viewer by the host: Arrow files in the scratch folder (a copy the host wrote), and
+    **mapped** inputs, files the host owns that the worker opens read-only and maps (``mapped``: name to its lease, ``fds``: name to the open
+    descriptor, both made by the worker before its sandbox closed). A mapped input has no path here, ever: the function reaches the bytes
+    through the descriptor only."""
 
-    def __init__(self, scratch: str, files: dict[str, str]):
+    def __init__(self, scratch: str, files: dict[str, str], mapped: dict | None = None, fds: dict | None = None):
         self._scratch = scratch
         self._files = dict(files)
+        self._mapped = dict(mapped or {})
+        self._fds = fds if fds is not None else {}      # the caller's dict: close() empties it, so the caller closes only what is left
+        self._maps: dict = {}                                   # name -> (mmap, whole table of the file)
         self._open: list = []
 
     def names(self) -> list[str]:
         """The inputs' names, sorted."""
-        return sorted(self._files)
+        return sorted(set(self._files) | set(self._mapped))
 
     def path(self, name: str) -> str:
-        """The table file of input ``name``; a :class:`ComputeError` naming the inputs there are when it has none."""
+        """The table file of input ``name``; a :class:`ComputeError` naming the inputs there are when it has none, or when the input is mapped."""
+        if name in self._mapped:
+            raise ComputeError("a mapped input has no path")
         if name not in self._files:
             raise ComputeError(f"the request has no input '{name}' (inputs: {', '.join(self.names()) or 'none'})")
         return os.path.join(self._scratch, self._files[name])
 
+    def is_mapped(self, name: str) -> bool:
+        """True when input ``name`` is a mapped file of the host's."""
+        return name in self._mapped
+
     def table(self, name: str) -> "frames.pa.Table":
-        """The input as a ``pyarrow.Table``, memory-mapped: the numbers are not copied."""
+        """The input as a ``pyarrow.Table``, memory-mapped: the numbers are not copied. A mapped input's row range is a slice (no copy); its row
+        index (:meth:`rows`) is applied with ``take``, which copies the selected rows only."""
+        if name in self._mapped:
+            t = self.mapped(name, whole=False)
+            idx = self.rows(name)
+            try:
+                return t if idx is None else t.take(idx)
+            except Exception as e:  # noqa: BLE001 - pyarrow's out-of-range index
+                raise ComputeError(f"the row index of input '{name}' does not fit its table ({e})") from None
         t = frames.read(self.path(name))
         self._open.append(t)
         return t
 
+    def mapped(self, name: str, whole: bool = True) -> "frames.pa.Table":
+        """The mapped table of input ``name`` without its row index: the file's rows, or the leased row range. ``whole`` (the default) is the
+        function's own call: it is refused when the viewer's row rule cut the rows (``"whole": false``: the whole table is not handed over)."""
+        lease = self._lease(name)
+        if whole and lease.get("whole") is False:
+            raise ComputeError(f"input {name} is this viewer's row subset; the whole table is not handed over")
+        if name not in self._maps:
+            self._maps[name] = self._map(name, lease)
+        t = self._maps[name]
+        lo, hi = lease.get("from", -1), lease.get("to", -1)
+        if lo is not None and lo >= 0:
+            if hi < lo or hi > t.num_rows:
+                raise ComputeError(f"the row range {lo}..{hi} of input '{name}' passes its {t.num_rows} rows")
+            t = t.slice(lo, hi - lo)
+        return t
+
+    def rows(self, name: str) -> "frames.pa.Array | None":
+        """The row index of a mapped input as an int32 array (``take`` the table with it), or None when the whole table (or its range) is read."""
+        lease = self._lease(name)
+        rel = lease.get("index")
+        if not rel:
+            return None
+        pa = frames.pa
+        path = os.path.join(self._scratch, rel)
+        with open(path, "rb") as f:
+            raw = f.read()
+        if len(raw) % 4:
+            raise ComputeError(f"the row index of input '{name}' is {len(raw)} bytes, not a whole number of rows")
+        if sys.byteorder != "little":
+            raise ComputeError("a row index is little-endian int32 and this machine is not")
+        return pa.Array.from_buffers(pa.int32(), len(raw) // 4, [None, pa.py_buffer(raw)])
+
+    def _lease(self, name: str) -> dict:
+        if name not in self._mapped:
+            raise ComputeError(f"the request has no mapped input '{name}' (inputs: {', '.join(self.names()) or 'none'})")
+        return self._mapped[name]
+
+    def _map(self, name: str, lease: dict):
+        """Maps the descriptor the worker opened: the whole file, read-only. Nothing is read from a path."""
+        pa = frames.pa
+        fd = self._fds.get(name)
+        if fd is None:
+            raise ComputeError(f"the mapped input '{name}' was not opened")
+        mm = mmap.mmap(fd, 0, access=mmap.ACCESS_READ)
+        self._open.append(mm)
+        buf = pa.py_buffer(mm)
+        kind = lease.get("kind")
+        if kind == "ARROW_FILE":
+            return frames.open_file_buffer(buf)
+        if kind == "MATRIX_FLOAT64":
+            offset, rows, width = int(lease.get("offset", 0)), int(lease.get("rows", 0)), int(lease.get("width", 0))
+            if offset < 0 or rows < 0 or width < 1 or offset + rows * width * 8 > len(mm):
+                raise ComputeError(f"the matrix of input '{name}' ({rows} rows of {width} numbers from byte {offset}) does not fit its "
+                                   f"file of {len(mm)} bytes")
+            values = pa.Array.from_buffers(pa.float64(), rows * width, [None, buf.slice(offset, rows * width * 8)])
+            return pa.table({"VALUES": pa.FixedSizeListArray.from_arrays(values, width)})
+        raise ComputeError(f"the mapped input '{name}' is of kind '{kind}', which this worker does not know")
+
     def close(self) -> None:
-        """Forgets the tables :meth:`table` opened (the worker calls it after the request); their mapping goes with the last reference."""
+        """Forgets the tables :meth:`table` opened and the maps and descriptors of the mapped inputs (the worker calls it after the request)."""
+        self._maps.clear()
+        for x in self._open:
+            close = getattr(x, "close", None)
+            if close is not None and not isinstance(x, frames.pa.Table):
+                try:
+                    close()
+                except (BufferError, ValueError):               # a buffer of the map is still referenced: the last reference unmaps it
+                    pass
         self._open.clear()
+        for fd in self._fds.values():
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        self._fds.clear()
 
 
 class Progress:

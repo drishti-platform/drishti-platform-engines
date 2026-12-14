@@ -146,7 +146,7 @@ class Host:
             elif f.type == STARTED:
                 out["started"].append(int(f.text()))
 
-    def run(self, kind, engine, scratch_name=None, files=None, **params):
+    def run(self, kind, engine, scratch_name=None, files=None, mapped=None, index=None, **params):
         """One call of the engine with the standard frame `values` (two doubles) unless `files` says otherwise."""
         self.n += 1
         rid = scratch_name or f"r{self.n}"
@@ -156,7 +156,12 @@ class Host:
         for name, blob in (files or {}).items():
             (scratch / "in" / name).write_bytes(blob)
             rel[name] = "in/" + name
-        self.start_call(kind, {"id": rid, "engine": engine, "kind": kind, "params": params, "user": "asha", "scratch": str(scratch), "inputs": rel})
+        body = {"id": rid, "engine": engine, "kind": kind, "params": params, "user": "asha", "scratch": str(scratch), "inputs": rel}
+        for name, raw in (index or {}).items():           # a row index file of a lease, little-endian int32, in the scratch folder
+            (scratch / "in" / (name + ".idx")).write_bytes(raw)
+        if mapped:
+            body["mapped"] = mapped
+        self.start_call(kind, body)
         out = self.await_answer()
         out["scratch"] = scratch
         return out
