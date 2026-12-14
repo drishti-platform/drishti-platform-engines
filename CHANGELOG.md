@@ -3,6 +3,8 @@
 
 ## 0.4.0-SNAPSHOT (i11)
 
+- **The memory limit is resident private memory (M8 phase 1).** `memory-mb` of the python engine and its pools now counts the anonymous, shared-memory and swapped pages of one request (fork) or of a worker (warm); clean pages of mapped files no longer count (looser than before). A fork child over the limit is killed by the worker's parent and the call ends `PYT-2072` "resident memory above the limit of N MB"; the ready line gains `cgroup=yes|no` (reported, never used).
+
 - **No Drishti Quant in the platform engines (M5).** `MathFunctionsNamesTest` also asserts that the math provider's sources never name `drishtiplatform.quant` (Drishti Quant, drishti-risk `risk-quant`): finance measures are declared by the Risk engines, not mapped here.
 - **Drishti Math functions (M3).** The analytics engine's new `MathFunctions` Rachana provider gives 18 functions, each one Drishti Math call (provided, the host's one copy): `t_test`, `f_test`, `z_test`, `chisq_test`, `ks_test`, `jarque_bera_test`, `mad`, `huber_location`, `winsorize`, `theil_sen_slope`, `theil_sen_intercept`, `spearman`, `ewma`, `autocorr`, `gev_dist`, `gev_inv`, `gpd_dist`, `gpd_inv`. Results equal the direct calls bit for bit; nulls are skipped, pairs kept together, masks carried.
 
