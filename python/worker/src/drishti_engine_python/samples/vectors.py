@@ -28,7 +28,13 @@ from __future__ import annotations
 import math
 
 from .. import frames
+
 from ..contract import ComputeError, Engine, Inputs, Progress, Request, Result
+
+try:                                   # imported with the engine, once in the worker: a fork child then finds it loaded (a cold import costs ~100 ms a request)
+    import numpy as np
+except ImportError:
+    np = None
 
 
 class VectorEngine(Engine):
@@ -66,6 +72,10 @@ class VectorEngine(Engine):
         if not pa.types.is_fixed_size_list(c.type):
             raise ComputeError(f"column {column} is {c.type}, not a vector column")
         w = c.type.list_size
+        total = _numpy_sum(c, w)
+        if total is not None:
+            out = pa.table({column: pa.array([total], pa.list_(pa.float64(), w))})
+            return Result(rows=[{"rows": len(c), "width": w, "sum": math.fsum(total)}], tables={"total": out}, meta={"rows": len(c)})
         rows = [v for v in c.to_pylist()]
         total = [0.0] * w
         step = max(1, len(rows) // 10)
@@ -77,3 +87,18 @@ class VectorEngine(Engine):
                 progress.fraction(r + 1, len(rows))
         out = pa.table({column: pa.array([total], pa.list_(pa.float64(), w))})
         return Result(rows=[{"rows": len(rows), "width": w, "sum": math.fsum(total)}], tables={"total": out}, meta={"rows": len(rows)})
+
+
+def _numpy_sum(c, w: int):
+    """The element-wise sum through numpy when it is there and no row is null (the same answer, far faster); else None."""
+    if np is None:
+        return None
+    if c.null_count:
+        return None
+    flat = c.combine_chunks().flatten()
+    if flat.null_count or flat.type != frames.pa.float64():
+        return None
+    if not len(c):
+        return [0.0] * w
+    m = np.frombuffer(flat.buffers()[1], dtype="<f8", count=len(c) * w, offset=flat.offset * 8).reshape(len(c), w)   # the mapped values, not copied (``to_numpy`` would import pandas)
+    return [float(x) for x in m.sum(axis=0)]

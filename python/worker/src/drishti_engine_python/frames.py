@@ -32,9 +32,10 @@ def need() -> str | None:
 def load() -> str | None:
     """Imports pyarrow now (the worker does it once the sandbox is made); the words when it cannot be imported, else None."""
     try:
-        __getattr__("pa")
+        pa = __getattr__("pa")
     except ImportError as e:
         return f"{NEED} (it is present but does not import: {e})"
+    pa.array([0])        # the first conversion of Python values looks for pandas and imports it (~0.3 s): done once here, so a forked child finds it loaded
     return None
 
 
