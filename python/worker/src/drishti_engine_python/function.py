@@ -61,11 +61,11 @@ def _logger(pack: str, name: str, request_id: str) -> logging.Logger:
     log = logging.getLogger(f"drishti.fn.{pack}.{name}")
     if not log.handlers:
         h = logging.StreamHandler(sys.stderr)
-        h.setFormatter(logging.Formatter("fn|%(pack)s|%(function)s|%(request)s|%(message)s"))
+        h.setFormatter(logging.Formatter("fn|%(hostlogger)s|%(function)s|%(request)s|%(message)s"))
         log.addHandler(h)
         log.propagate = False
         log.setLevel(logging.INFO)
-    return logging.LoggerAdapter(log, {"request": request_id, "pack": pack, "function": name})  # type: ignore[return-value]
+    return logging.LoggerAdapter(log, {"request": request_id, "hostlogger": f"drishti.fn.{pack}", "function": name})  # type: ignore[return-value]
 
 
 class Ctx:

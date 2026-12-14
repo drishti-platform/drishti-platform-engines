@@ -78,4 +78,4 @@ def test_ctx_log_writes_the_tagged_line_the_host_routes_by_pack(capsys):
     ctx = Ctx(Request(id="req9", kind="function", params={}, user="", roles=(), view_signature="", cls="interactive", seed=0, scratch="/x"),
               "logpack/f@1", {}, Progress(lambda d: None), "logpack", "f")
     ctx.log.info("hello world")
-    assert capsys.readouterr().err.strip() == "fn|logpack|f|req9|hello world"
+    assert capsys.readouterr().err.strip() == "fn|drishti.fn.logpack|f|req9|hello world"

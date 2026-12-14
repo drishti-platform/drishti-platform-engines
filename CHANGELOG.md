@@ -3,6 +3,8 @@
 
 ## 0.4.0-SNAPSHOT (i11)
 
+- **A function's log line is tagged for the host (M9 P5).** `Ctx.log` writes `fn|drishti.fn.<pack>|<function>|<request>|<message>` to standard error; the host routes it to the logger the line names. `python/README.md` gains "When a function fails" (the retry and switch-off rules) and "Where its log goes".
+
 - **The memory limit is resident private memory (M8 phase 1).** `memory-mb` of the python engine and its pools now counts the anonymous, shared-memory and swapped pages of one request (fork) or of a worker (warm); clean pages of mapped files no longer count (looser than before). A fork child over the limit is killed by the worker's parent and the call ends `PYT-2072` "resident memory above the limit of N MB"; the ready line gains `cgroup=yes|no` (reported, never used).
 
 - **No Drishti Quant in the platform engines (M5).** `MathFunctionsNamesTest` also asserts that the math provider's sources never name `drishtiplatform.quant` (Drishti Quant, drishti-risk `risk-quant`): finance measures are declared by the Risk engines, not mapped here.
