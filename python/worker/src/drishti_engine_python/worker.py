@@ -138,12 +138,15 @@ class Worker:
             if kinds and req.kind not in kinds:
                 raise contract.ComputeError(f"the engine computes {', '.join(kinds)}, not '{req.kind}'")
             result = eng.compute(req, inputs, progress)
+            body = _body(self._answer(scratch, result))     # a result that is a view of a map is read while this writes it: check after, not before
             if fds:                                            # a store rewritten in place during the call must never give a silent wrong number
                 try:
                     guard.check_leases(mapped, fds)
                 except PermissionError as e:
                     raise contract.ComputeError(str(e)) from None
-            self.ch.result(call_id, _body(self._answer(scratch, result)))
+                except OSError:                                # a descriptor the function closed (EBADF) is refused the same way
+                    raise contract.ComputeError("a leased file could not be checked") from None
+            self.ch.result(call_id, body)
         except contract.ComputeError as e:
             self.ch.error(call_id, _E_REFUSED, str(e))
         except KeyboardInterrupt:
@@ -279,17 +282,24 @@ class Worker:
     def run_warm(self, call) -> None:
         msg = json.loads(call.body.decode("utf-8"))
         self.cancelled = False
+        fds: dict = {}
         set_host_call(lambda name, body: self.ch.host_call(call.id, name, body, HOST_TIMEOUT), lambda: self.cancelled)
         try:
             os.chdir(msg["scratch"])
             self.sandbox.scratch = msg["scratch"]
             leases = msg.pop("mapped", None) or {}
-            fds, refusal = _open_leases(leases)
+            opened, refusal = _open_leases(leases)
+            fds.update(opened)
             if refusal is None:
                 self.execute(call.id, msg, _without_paths(leases), fds)
             else:
                 self.ch.error(call.id, _E_REFUSED, refusal)
         finally:
+            for fd in list(fds.values()):                      # what Inputs.close did not already close and empty (the dict is shared)
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
             set_host_call(None)
             self.sandbox.scratch = None
             try:

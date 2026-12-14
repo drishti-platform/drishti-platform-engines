@@ -16,6 +16,7 @@
 path in the function's reach; a file that changes under the call ends it in words; the strict sandbox keeps the path closed."""
 import json
 import os
+import threading
 import struct
 
 import pyarrow as pa
@@ -205,5 +206,18 @@ def test_the_strict_sandbox_keeps_the_leased_path_closed(tmp_path):
         assert "result" in out, out
         res = pa.ipc.open_file(pa.memory_map(str(out["scratch"] / "out" / "result.arrow"))).read_all()
         assert res["SUM"].to_pylist() == [0.0]                                    # open(path) was refused: the descriptor was the only way
+    finally:
+        h.close()
+
+
+@pytest.mark.parametrize("mode", ["fork", "warm"])
+def test_a_file_changed_while_the_answer_is_written_is_refused(tmp_path, mode):
+    f = tmp_path / "m.bin"
+    _matrix(f, rows=10, width=4)
+    h = wire.Host(tmp_path / ("h" + mode), "fault_engines.faults:FaultEngine", mode=mode) if (tmp_path / ("h" + mode)).mkdir() is None else None
+    threading.Timer(0.7, os.utime, (str(f),), {"ns": (1, 1)}).start()
+    try:
+        out = h.run("rewrite-during-answer", "fault_engines.faults:FaultEngine", mapped={"m": _lease(f, "MATRIX_FLOAT64", rows=10, width=4)}, file=str(f))
+        assert out.get("error", ("", ""))[0] == "PYT-4002" and "changed while it was read" in out["error"][1], out
     finally:
         h.close()

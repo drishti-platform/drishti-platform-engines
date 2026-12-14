@@ -96,7 +96,7 @@ class Inputs:
         self._scratch = scratch
         self._files = dict(files)
         self._mapped = dict(mapped or {})
-        self._fds = dict(fds or {})
+        self._fds = fds if fds is not None else {}      # the caller's dict: close() empties it, so the caller closes only what is left
         self._maps: dict = {}                                   # name -> (mmap, whole table of the file)
         self._open: list = []
 

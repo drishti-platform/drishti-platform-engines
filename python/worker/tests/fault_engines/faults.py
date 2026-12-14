@@ -29,11 +29,25 @@ LEAK = register_cache({"value": None})
 
 class FaultEngine(Engine):
     kinds = ("who", "crash", "loop", "sleep", "leak", "memory", "socket", "subprocess", "write-outside", "boom", "refuse", "progress",
-             "rows")
+             "rows", "rewrite-during-answer")
     version = "test"
 
     def compute(self, req, inputs, progress):
         k = req.kind
+        if k == "rewrite-during-answer":
+            # the leased file is rewritten while the worker writes this call's answer: the check must come after that write
+            import pyarrow as pa
+            from drishti_engine_python import frames
+            target, orig = req.param("file"), frames.write_file
+
+            def write_then_wait(table, path):               # the test's thread rewrites the file meanwhile (the sandbox forbids this code to)
+                orig(table, path)
+                end, before = time.monotonic() + 5, os.stat(target).st_mtime_ns
+                while os.stat(target).st_mtime_ns == before and time.monotonic() < end:
+                    time.sleep(0.01)
+
+            frames.write_file = write_then_wait
+            return Result(tables={"t": pa.table({"a": [1.0]})})
         if k == "who":
             return Result(rows=[{"user": req.user, "pid": os.getpid(), "leak": LEAK.get("value"), "scratch": req.scratch,
                                  "cwd": os.getcwd(), "chunk": req.chunk}])
