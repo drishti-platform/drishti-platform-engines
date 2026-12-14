@@ -29,7 +29,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * A pivot of rows the caller already holds ({@code POST /api/v1/pivot/inline}, bi/TABLES_AND_MODELS.md, Rows held in memory):
+ * A pivot of rows the caller already holds ({@code POST /api/v1/pivot/inline}, rupaka/TABLES_AND_MODELS.md, Rows held in memory):
  * {@code {fields: [{name, type}], rows: [[...]], view}} read into one {@link RowsProvider} named {@code inline} and the engine's default
  * settings. The one reading of that body: the server's endpoint and every test that stands in for the server (a module's landing test)
  * answer through it, so a stand-in's figures are the engine's.

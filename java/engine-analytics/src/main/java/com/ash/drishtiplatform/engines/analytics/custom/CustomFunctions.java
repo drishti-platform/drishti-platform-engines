@@ -447,7 +447,7 @@ public final class CustomFunctions {
         Integer version = m.group(3) == null ? null : Integer.parseInt(m.group(3));
         List<FunctionDef> asked = store.versions(m.group(1), m.group(2)).stream().filter(x -> version == null || x.version() == version).toList();
         if (!asked.isEmpty() && asked.stream().noneMatch(x -> usable(v, x))) {
-            // it exists but is not approved for this reader (bi/README.md, codes: DRS-5712 is 403, "a function not approved for you")
+            // it exists but is not approved for this reader (rupaka/README.md, codes: DRS-5712 is 403, "a function not approved for you")
             throw new DrishtiException(ErrorCode.PIVOT_FUNCTION_APPROVAL, "fn:" + m.group(1) + "/" + m.group(2) + (version == null ? "" : "@" + version)
                     + " is not approved for you: a function is its author's until an approver who is not the author approves it");
         }
