@@ -88,6 +88,7 @@ public final class EngineFunctions implements FunctionProvider {
         out.forEach(p -> done.add(p.name()));
         com.ash.drishtiplatform.rachana.agg.CoreAggregates.INSTANCE.functions().forEach(p -> done.add(p.name()));   // Core's: never given again
         done.add("group");
+        done.addAll(MathFunctions.names());                                                                         // Drishti Math's names: no measure-level stub may shadow them
         for (Signatures.Signature s : Signatures.get().all()) {
             if (!"E".equals(s.runs()) || done.contains(s.name()) || "measure".equals(s.name()) || "related".equals(s.name()) || "related_rows".equals(s.name())) {
                 continue;

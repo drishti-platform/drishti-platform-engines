@@ -38,6 +38,8 @@
     <!-- Rachana's grammar: the engine registers every aggregate into its function table (one direction: Rachana never depends on the engine) -->
     <dependency><groupId>com.ash.drishtiplatform.rachana</groupId><artifactId>rachana-core</artifactId></dependency>
     <!-- the host's DuckDB (the analytics host and the server carry it) -->
+    <!-- Drishti Math: the framework provides it (one copy, parent-first); never inside this engine -->
+    <dependency><groupId>com.ash.drishtiplatform.math</groupId><artifactId>math-core</artifactId><scope>provided</scope></dependency>
     <dependency><groupId>org.duckdb</groupId><artifactId>duckdb_jdbc</artifactId><scope>provided</scope></dependency>
     <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><scope>provided</scope></dependency>
     <dependency><groupId>com.fasterxml.jackson.dataformat</groupId><artifactId>jackson-dataformat-yaml</artifactId><scope>provided</scope></dependency>
