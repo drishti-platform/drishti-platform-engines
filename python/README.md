@@ -21,6 +21,7 @@ lifecycle: init(EngineContext), start() pool up, suspend() no new work, resume()
   `timeout-seconds` (the budget of a request that names no deadline; its own deadline replaces it), `batch-share`, `engines`, ...; an unknown key is refused in words). The pool `python` runs the code people write: strict
   and fork on Linux, **off in words** (`ENG-7004`) where the host does not offer the strict sandbox (Windows, macOS); one pool off never
   turns another off. `auto` and the isolation default are resolved from what the host offers, not from the operating system.
+* Memory: `memory-mb` is a limit on resident private memory (Linux `RssAnon + RssShmem + VmSwap`, Windows `PrivateUsage`, macOS `ri_phys_footprint`). Clean pages of mapped files (leased host files) do not count; a fork child over the limit is killed by its parent (`PYT-2072` "resident memory above the limit of N MB"), a warm worker exits with code 86 (`ENG-7001`). No cgroup is used; the ready line reports `cgroup=yes|no`.
 * The engine keeps one person's cap (`max-inflight-per-user`: a request over it waits to its deadline, then `ENG-5001`); the supervisor
   orders the rest (interactive before event before batch, batch at most its share), enforces wall time and cancel (fork: the child only),
   and answers a worker's exit as `ENG-7001` with a retry time (the next call starts a new one). Round robin among waiting people is not kept.
