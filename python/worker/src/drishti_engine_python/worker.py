@@ -211,7 +211,7 @@ class Worker:
                 os.close(go_r)
                 signal.signal(signal.SIGTERM, signal.SIG_DFL)
                 os.chdir(msg["scratch"])
-                guard.set_limits(self.memory, int(msg.get("cpuSeconds") or self.cpu_seconds))
+                guard.set_limits(self.memory, int(msg.get("cpuSeconds") or self.cpu_seconds), mapped=0)
                 self.sandbox.scratch = msg["scratch"]
                 if self.isolate == "strict":
                     guard.restrict_files(msg["scratch"])          # the kernel's own rule (Landlock), before any engine code
@@ -233,12 +233,14 @@ class Worker:
         self.ch.started(call.id, pid)
         os.write(go_w, b"g")
         os.close(go_w)
-        _, status = os.waitpid(pid, 0)
+        status, killed = guard.ChildWatch(pid, self.memory, exit_fd=ans_r).wait()   # the parent watches the child's resident private memory
         self.child = 0
         answered = os.read(ans_r, 1) == b"1"
         os.close(ans_r)
         if self.cancelled:
             self.ch.error(call.id, _E_CANCELLED, "the call was cancelled")
+        elif killed:
+            self.ch.error(call.id, _E_LIMIT, f"resident memory above the limit of {self.memory >> 20} MB")
         elif os.WIFSIGNALED(status):
             sig = os.WTERMSIG(status)
             if sig == signal.SIGXCPU:
@@ -275,7 +277,7 @@ class Worker:
         if warm:
             guard.start_watchdog(self.memory)
             self.sandbox.install()  # after the engines' imports, before any call
-        self.ch.ready(mode=self.mode, sdk=__version__, isolation=self.isolate, **self.isolation,
+        self.ch.ready(mode=self.mode, sdk=__version__, isolation=self.isolate, cgroup="yes" if guard.cgroup_v2_delegated() else "no", **self.isolation,
                       engines=",".join(f"{k}={'+'.join(getattr(v, 'kinds', ()) or ())}" for k, v in self.engines.items()))
         for call in self.ch.calls(on_cancel=self.on_cancel):
             self.ch.running(call)

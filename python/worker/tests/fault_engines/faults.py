@@ -52,7 +52,9 @@ class FaultEngine(Engine):
             return Result(rows=[{"set": LEAK["value"]}])
         if k == "memory":
             hog = bytearray(int(req.param("bytes", 2 << 30)))
-            time.sleep(1.0)
+            for off in range(0, len(hog), 4096):                       # touched: only resident pages count against the limit
+                hog[off] = 1
+            time.sleep(5.0)
             return Result(rows=[{"held": len(hog)}])
         if k == "socket":
             socket.create_connection(("127.0.0.1", 9), timeout=1)

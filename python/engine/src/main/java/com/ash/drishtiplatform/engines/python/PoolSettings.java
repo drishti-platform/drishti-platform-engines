@@ -33,7 +33,7 @@ import java.util.Set;
  *
  * @param workersMin workers kept warm
  * @param workersMax the most workers on this node: configuration only, no limit in the code
- * @param memoryBytes address space per request (0: none)
+ * @param memoryBytes resident private memory per request, or per warm worker; mapped files do not count (0: none)
  * @param cpuSeconds CPU time per request (0: none)
  * @param recycleAfter requests after which a worker is replaced (0: 200, or 50 in warm mode)
  * @param batchShare the share of the workers batch requests may hold at once

@@ -45,7 +45,7 @@ inputs:
 options:
   workers-min: { type: int, default: 0, min: 0, max: 1024, label: "Workers kept warm" }
   workers-max: { type: int, default: 4, min: 1, max: 1024, label: "Most workers", help: "As many as this node should run; configuration only, there is no limit in the code." }
-  memory-mb: { type: int, default: 6144, min: 0, unit: MB, label: "Memory per request", help: "The address space of one request; 0 means no limit." }
+  memory-mb: { type: int, default: 6144, min: 0, unit: MB, label: "Memory per request", help: "Resident private memory of one request (fork) or of a worker (warm); mapped files do not count; 0 means no limit." }
   cpu-seconds: { type: int, default: 120, min: 0, unit: s, label: "CPU time per request", help: "0 means no limit." }
   recycle-after: { type: int, default: 0, min: 0, label: "Requests before a worker is replaced", help: "0 means 200; a warm worker (no fork) that serves the code people write is replaced after every request, any other warm worker after 50." }
   batch-share: { type: number, default: 0.5, min: 0, max: 1, label: "Batch share", help: "The share of the workers batch requests may hold at once." }

@@ -401,7 +401,7 @@ def main(argv=None) -> int:
     proto_out = os.fdopen(os.dup(1), "wb")
     os.dup2(2, 1)  # print() in a function goes to standard error, never into the channel
     sys.stdout = sys.stderr
-    guard.start_watchdog(int(channel.settings()["memory"]))   # warm worker: the working set is watched (an address-space limit would stop numpy's threads)
+    guard.start_watchdog(int(channel.settings()["memory"]))   # warm worker: the resident private memory is watched (an address-space limit would stop numpy's threads)
     box = Sandbox(roots())
     box.install()
     return Worker(box).serve(channel.Channel(stdout=proto_out))
