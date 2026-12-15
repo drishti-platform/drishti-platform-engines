@@ -175,7 +175,7 @@ frame call answers `PYT-4002: the frame engine needs polars>=2.0,<3 in <python>;
 
 * **A call.** The `plan` parameter holds the canonical plan JSON; each source is a table input of that name; `streaming: true` runs Polars' streaming engine (a pivot's input must still fit memory); `probe: true`
   answers `capabilities()` in `meta` (the Polars version, whether 128-bit integer arithmetic works, the operations that are unsupported). The answer is `out/result.arrow`, an Arrow IPC file with **one record batch** of the
-  contract's four types (float64, int64, bool, utf8); `meta` holds `rows` and `polars`.
+  contract's four types (float64, int64, bool, utf8); `meta` holds `rows`, `polars` and, on Linux, `anon_mb` (the worker's private memory after the run, mapped inputs not counted).
 * **Where Polars differs, the translator sets the option** (it never fixes a result up afterwards): groups in order of first appearance, joins in left order with matches in right order and null keys never matching,
   `-0.0` and `0.0` one key, NaN after every number in a sort and in `max` (and `min` only when there is no number), comparisons with NaN false (`ne` true), `std` and `var` with their `ddof`, the quantile rule R7, a
   rolling window that is null until it is full, and int64 `add`, `sub`, `mul`, `neg`, `abs`, `sum`, `cum_sum` and `rolling_sum` worked in 128 bits and cast back strictly, so an overflow is an error and never a wrap
