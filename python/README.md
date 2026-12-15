@@ -103,7 +103,7 @@ python:
       pure: true           # a Sutra expression reaches pure functions only
       pool: functions      # a pool of config/compute/compute.yaml; the function runs in its derived pool fn-<pack>-<pool>
       timeout: 30s
-      memory: 1GB
+      memory: 1GB         # resident private memory of one call: the call is killed above it (PYT-2072); never above its pool's limit
       people: true         # callable by people holding functions:<pack>; otherwise only this pack's own code
 ```
 
