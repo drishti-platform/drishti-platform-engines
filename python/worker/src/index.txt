@@ -1,6 +1,9 @@
 drishti_engine_python/__init__.py
 drishti_engine_python/contract.py
 drishti_engine_python/engine.py
+drishti_engine_python/frame.py
+drishti_engine_python/frame_cli.py
+drishti_engine_python/frame_exprs.py
 drishti_engine_python/frames.py
 drishti_engine_python/function.py
 drishti_engine_python/items.py

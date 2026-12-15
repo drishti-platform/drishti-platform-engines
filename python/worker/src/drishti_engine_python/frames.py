@@ -106,17 +106,21 @@ def write_file(table: "pyarrow.Table", path) -> None:
         w.write_table(table, max_chunksize=chunk_rows(table))
 
 
-def write_ipc_file(table: "pyarrow.Table", path) -> None:
+def write_ipc_file(table: "pyarrow.Table", path, one_batch: bool = False) -> None:
     """``table`` as an Arrow IPC *file* (the random-access format, footer included) at ``path``: uncompressed, batches of :func:`chunk_rows`, and
     one dictionary per dictionary column (the file format has no delta dictionaries), so the host can map it and read it in place. The
-    parent folder is made. The stream format of :func:`write_file` stays the format of the other hand-overs."""
+    parent folder is made. With ``one_batch`` the file holds exactly one record batch (a frame result: every column one contiguous buffer).
+    The stream format of :func:`write_file` stays the format of the other hand-overs."""
     import os
     pa = __getattr__("pa")
     if any(pa.types.is_dictionary(f.type) for f in table.schema):
         table = table.unify_dictionaries()
     os.makedirs(os.path.dirname(os.path.abspath(str(path))), exist_ok=True)
     with pa.OSFile(str(path), "wb") as sink, pa.ipc.new_file(sink, table.schema) as w:
-        w.write_table(table, max_chunksize=chunk_rows(table))
+        if one_batch:
+            w.write_batch(pa.RecordBatch.from_arrays([c.combine_chunks() if hasattr(c, "combine_chunks") else c for c in table.columns], schema=table.schema))
+        else:
+            w.write_table(table, max_chunksize=chunk_rows(table))
 
 
 def to_bytes(table: "pyarrow.Table") -> bytes:

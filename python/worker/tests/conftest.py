@@ -22,3 +22,16 @@ for p in (SDK, HERE):
     if p not in sys.path:
         sys.path.insert(0, p)
 import wire  # noqa: E402,F401  (puts the supervisor's guard and channel on the path, as its boot.py does)
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "polars: needs polars>=2.0,<3 in the interpreter; fails (never skips) when it is missing")
+
+
+def pytest_runtest_setup(item):
+    if item.get_closest_marker("polars") is not None:
+        try:
+            import polars  # noqa: F401
+        except ImportError:
+            import pytest
+            pytest.fail(f"this test needs polars>=2.0,<3 in {sys.executable}; a run that wants it out names -m 'not polars' and reports the count as not run", pytrace=False)
