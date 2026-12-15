@@ -40,6 +40,7 @@ import math
 import os
 import signal
 import sys
+import threading
 import time
 import traceback
 import warnings
@@ -52,6 +53,7 @@ from .function import HOST_TIMEOUT, set_host_call  # the module, not the package
 
 _OUT_NAME = "out"
 _E_REFUSED = "PYT-4002"     # the code refused the request in words (a typed ComputeError)
+MEMORY_PARAM = "memory-bytes"   # a pack function's own memory limit, sent by the host in the call's parameters (never above the pool's)
 _E_LIMIT = "PYT-2072"       # a limit of the run: memory, CPU time, the sandbox
 _E_FAILED = "ENG-9000"      # the code failed; the details are in the log
 _E_CRASHED = "ENG-7001"     # the call's child died
@@ -89,6 +91,23 @@ def load_engines(entries: list[str]) -> dict:
         obj = getattr(importlib.import_module(module), cls)
         engines[entry] = obj() if isinstance(obj, type) else obj
     return engines
+
+
+def _watch_memory(limit: int, interval: float = 0.25):
+    """Warm mode: ends the worker (``guard.EXIT_MEMORY``, as the pool's watchdog does) when its resident private memory passes ``limit`` while one call
+    runs; returns the event that stops the watch when the call is over."""
+    stop = threading.Event()
+
+    def watch():
+        while not stop.wait(interval):
+            used = guard.resident_private_bytes()
+            if used is not None and used > limit:
+                sys.stderr.write(f"engine-python: resident memory above the function's limit of {limit >> 20} MB; the worker stops\n")
+                sys.stderr.flush()
+                os._exit(guard.EXIT_MEMORY)
+
+    threading.Thread(target=watch, name="drishti-call-memory-watch", daemon=True).start()
+    return stop
 
 
 class Worker:
@@ -204,8 +223,16 @@ class Worker:
         else:
             _thread.interrupt_main()
 
+    def call_memory(self, msg: dict) -> int:
+        """The resident-private-memory limit of this call: a function's own ``memory`` (the host sends it as the parameter ``memory-bytes``) if it
+        is lower than the pool's, never higher; the pool's when the function names none (0: no limit)."""
+        own = (msg.get("params") or {}).get(MEMORY_PARAM)
+        own = int(own) if isinstance(own, (int, float)) and not isinstance(own, bool) and own > 0 else 0
+        return min(own, self.memory) if own and self.memory > 0 else (own or self.memory)
+
     def run_forked(self, call) -> None:
         msg = json.loads(call.body.decode("utf-8"))
+        limit = self.call_memory(msg)
         go_r, go_w = os.pipe()
         ans_r, ans_w = os.pipe()
         cb_r, cb_w = os.pipe()                                 # the host's answers to the child's host calls (wire types 9 and 10)
@@ -227,7 +254,7 @@ class Worker:
                 signal.signal(signal.SIGTERM, signal.SIG_DFL)
                 os.chdir(msg["scratch"])
                 leases = msg.pop("mapped", None) or {}
-                guard.set_limits(self.memory, int(msg.get("cpuSeconds") or self.cpu_seconds), mapped=sum(int(x["size"]) for x in leases.values()))
+                guard.set_limits(limit, int(msg.get("cpuSeconds") or self.cpu_seconds), mapped=sum(int(x["size"]) for x in leases.values()))
                 fds, refusal = _open_leases(leases)               # before the sandbox: its rules hold no path of the host's, so code can never reopen one
                 mapped = _without_paths(leases)
                 self.sandbox.scratch = msg["scratch"]
@@ -255,7 +282,7 @@ class Worker:
         self.ch.started(call.id, pid)
         os.write(go_w, b"g")
         os.close(go_w)
-        status, killed = guard.ChildWatch(pid, self.memory, exit_fd=ans_r).wait()   # the parent watches the child's resident private memory
+        status, killed = guard.ChildWatch(pid, limit, exit_fd=ans_r).wait()   # the parent watches the child's resident private memory
         self.child = 0
         self.ch.relay_answers(call.id, None)
         os.close(cb_w)
@@ -264,7 +291,7 @@ class Worker:
         if self.cancelled:
             self.ch.error(call.id, _E_CANCELLED, "the call was cancelled")
         elif killed:
-            self.ch.error(call.id, _E_LIMIT, f"resident memory above the limit of {self.memory >> 20} MB")
+            self.ch.error(call.id, _E_LIMIT, f"resident memory above the limit of {limit >> 20} MB")
         elif os.WIFSIGNALED(status):
             sig = os.WTERMSIG(status)
             if sig == signal.SIGXCPU:
@@ -284,6 +311,8 @@ class Worker:
         self.cancelled = False
         fds: dict = {}
         set_host_call(lambda name, body: self.ch.host_call(call.id, name, body, HOST_TIMEOUT), lambda: self.cancelled)
+        limit = self.call_memory(msg)
+        stop = _watch_memory(limit) if limit != self.memory else None   # the pool's own limit is watched all the time; a function's lower one for this call
         try:
             os.chdir(msg["scratch"])
             self.sandbox.scratch = msg["scratch"]
@@ -295,6 +324,8 @@ class Worker:
             else:
                 self.ch.error(call.id, _E_REFUSED, refusal)
         finally:
+            if stop is not None:
+                stop.set()
             for fd in list(fds.values()):                      # what Inputs.close did not already close and empty (the dict is shared)
                 try:
                     os.close(fd)

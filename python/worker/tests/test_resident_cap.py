@@ -44,3 +44,27 @@ def test_a_warm_worker_over_the_limit_exits_86(tmp_path):
         assert w.p.wait(timeout=10) == 86
     finally:
         w.close()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="fork mode is POSIX only")
+def test_a_functions_own_memory_is_the_limit_of_its_call_never_above_the_pools(tmp_path):
+    w = wire.Host(tmp_path, FAULTS, mode="fork", memory=256 << 20)
+    try:
+        own = w.run("memory", FAULTS, bytes=150 << 20, **{"memory-bytes": 64 << 20})
+        assert own["error"] == ("PYT-2072", "resident memory above the limit of 64 MB")
+        assert "result" in w.run("memory", FAULTS, bytes=100 << 20)                       # the same call without its own limit: the pool's 256 MB holds
+        higher = w.run("memory", FAULTS, bytes=400 << 20, **{"memory-bytes": 1 << 30})    # an own limit above the pool's changes nothing
+        assert higher["error"] == ("PYT-2072", "resident memory above the limit of 256 MB")
+    finally:
+        w.close()
+
+
+def test_a_warm_worker_over_a_functions_own_memory_exits_86(tmp_path):
+    w = wire.Host(tmp_path, FAULTS, mode="warm", memory=512 << 20)
+    try:
+        assert "result" in w.run("memory", FAULTS, bytes=20 << 20, **{"memory-bytes": 400 << 20})
+        out = w.run("memory", FAULTS, bytes=150 << 20, **{"memory-bytes": 100 << 20})
+        assert out.get("eof") is True
+        assert w.p.wait(timeout=10) == 86
+    finally:
+        w.close()
