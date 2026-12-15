@@ -273,4 +273,8 @@ class PolarsFrameEngine(contract.Engine):
         out = os.path.join(req.scratch, "out")
         os.makedirs(out, exist_ok=True)
         frames.write_ipc_file(table, os.path.join(out, "result.arrow"), one_batch=True)
-        return contract.Result(files=["result.arrow"], meta={"rows": df.height, "polars": pl.__version__})
+        meta = {"rows": df.height, "polars": pl.__version__}
+        anon = frames.anon_mb()
+        if anon is not None:
+            meta["anon_mb"] = anon
+        return contract.Result(files=["result.arrow"], meta=meta)

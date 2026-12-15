@@ -130,3 +130,15 @@ def to_bytes(table: "pyarrow.Table") -> bytes:
     with pa.ipc.new_stream(sink, table.schema) as w:
         w.write_table(table, max_chunksize=chunk_rows(table))
     return sink.getvalue().to_pybytes()
+
+
+def anon_mb() -> int | None:
+    """The worker's private (non-file) resident memory in MB after the run, from ``/proc/self/status`` (Linux); None elsewhere. Mapped input files are not counted."""
+    try:
+        with open("/proc/self/status", encoding="ascii") as f:
+            for line in f:
+                if line.startswith("RssAnon:"):
+                    return int(line.split()[1]) >> 10
+    except OSError:
+        pass
+    return None
