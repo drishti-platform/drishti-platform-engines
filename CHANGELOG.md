@@ -1,7 +1,7 @@
 <!-- Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Drishti Engines. Proprietary: see LICENSE. -->
 # Changelog
 
-## 0.4.0-SNAPSHOT (i11)
+## 0.4.0 (2026-12-15)
 
 - **A pack function's own `memory` is the limit of its call (M9 follow-up).** `worker.py` reads the call parameter `memory-bytes` (sent by the host from the function's `memory:`) and takes the lower of it and the pool's limit for that call, in fork mode (the parent's watch and `RLIMIT_AS` backstop) and in warm mode (a per-call watch, exit 86); it never raises the pool's limit. Tests: `test_resident_cap.py`.
 
