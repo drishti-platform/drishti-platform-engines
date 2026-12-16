@@ -40,11 +40,11 @@ cases:
         members:
           columns: [ AXIS, PATH, DEPTH, DIMENSION, MEMBER, PARENT, OPEN, OTHERS, ORDINAL ]
           rows:
-            - [ columns, "*", 0, null, null, null, false, false, 4 ]
-            - [ rows, "*", 0, null, null, null, true, false, 0 ]
-            - [ rows, "REGION=AMER", 1, REGION, AMER, "*", false, false, 1 ]
-            - [ rows, "REGION=APAC", 1, REGION, APAC, "*", false, false, 2 ]
-            - [ rows, "REGION=EMEA", 1, REGION, EMEA, "*", false, false, 3 ]
+            - [ columns, "*", 0, null, null, null, false, false, 0 ]
+            - [ rows, "REGION=AMER", 1, REGION, AMER, "*", false, false, 0 ]
+            - [ rows, "REGION=APAC", 1, REGION, APAC, "*", false, false, 1 ]
+            - [ rows, "REGION=EMEA", 1, REGION, EMEA, "*", false, false, 2 ]
+            - [ rows, "*", 0, null, null, null, true, false, 3 ]
 
   - id: the-exact-path
     source: "by hand, as totals-by-region: every figure from a scan, summed exactly"
@@ -84,7 +84,7 @@ cases:
         view:
           source: trades
           rows: [ REGION ]
-          values: [ { measure: "share_of(sum(PNL), over = [REGION])", as: S }, { measure: "sum(PNL)", as: G, showAs: pct-grand } ]
+          values: [ { measure: "pct_of_total(sum(PNL))", as: S }, { measure: "sum(PNL)", as: G, showAs: pct-grand } ]
       visibility: all
       seed: 0
     expect:
@@ -150,3 +150,53 @@ cases:
     given: { options: { max-holistic-cells: 3 } }
     request: { outputs: [ cells ], params: { view: { source: trades, rows: [ REGION ], values: [ "median(PNL)" ] } }, visibility: all, seed: 0 }
     expect: { refused: QRY-2002 }
+
+  - id: member-rows-of-one-cell
+    source: "by hand: the cell REGION=EMEA of sum(PNL) holds the rows t1 and t2, listed in the engine's stable order (by the values of the columns in name order: CCY EUR before USD, so t2 is ordinal 0 and t1 ordinal 1), one line per column (sorted by name); whole numbers as text without a decimal point"
+    request: { outputs: [ rows ], params: { view: { source: trades, rows: [ REGION ], values: [ "sum(PNL)" ] }, cell: "REGION=EMEA", limit: 10 }, visibility: all, seed: 0 }
+    expect:
+      status: complete
+      tables:
+        rows:
+          columns: [ ORDINAL, FIELD, TEXT ]
+          rows:
+            - [ 0, CCY, EUR ]
+            - [ 0, DESK, RATES ]
+            - [ 0, ID, t2 ]
+            - [ 0, NOTIONAL, "50" ]
+            - [ 0, PNL, "4" ]
+            - [ 0, REGION, EMEA ]
+            - [ 0, TRADE_DATE, "2026-02-10" ]
+            - [ 1, CCY, USD ]
+            - [ 1, DESK, FX ]
+            - [ 1, ID, t1 ]
+            - [ 1, NOTIONAL, "100" ]
+            - [ 1, PNL, "10.5" ]
+            - [ 1, REGION, EMEA ]
+            - [ 1, TRADE_DATE, "2026-01-15" ]
+
+  - id: member-rows-of-a-cell-not-in-the-view
+    source: "by hand: the table has no region NOWHERE, so the cell is not in the view and its member rows cannot be listed (QRY-4001)"
+    request: { outputs: [ rows ], params: { view: { source: trades, rows: [ REGION ], values: [ "sum(PNL)" ] }, cell: "REGION=NOWHERE", limit: 10 }, visibility: all, seed: 0 }
+    expect: { refused: QRY-4001 }
+
+  - id: member-rows-need-a-cell
+    source: "the descriptor: the rows output needs the cell it lists (QRY-1001)"
+    request: { outputs: [ rows ], params: { view: { source: trades, rows: [ REGION ], values: [ "sum(PNL)" ] } }, visibility: all, seed: 0 }
+    expect: { refused: QRY-1001 }
+
+  - id: over-the-row-budget
+    source: "by hand: the table holds 5 rows, the option max-rows allows 4 (QRY-2003, the count in the words)"
+    given: { options: { max-rows: 4 } }
+    request: { outputs: [ cells ], params: { view: { source: trades, rows: [ REGION ], values: [ "sum(PNL)" ] } }, visibility: all, seed: 0 }
+    expect: { refused: QRY-2003 }
+
+  - id: two-values-called-the-same
+    source: "the descriptor: two values called the same are refused (QRY-1005)"
+    request: { outputs: [ cells ], params: { view: { source: trades, rows: [ REGION ], values: [ { measure: "sum(PNL)", as: P }, { measure: "count()", as: P } ] } }, visibility: all, seed: 0 }
+    expect: { refused: QRY-1005 }
+
+  - id: split-of-changes-already-on-an-axis
+    source: "the descriptor: the split of changes already on an axis is refused (QRY-1005) before the other date is asked"
+    request: { outputs: [ changes ], params: { view: { source: trades, rows: [ REGION ], values: [ { measure: "sum(PNL)", as: P } ] }, against: "2026-03-30", split-by: REGION }, visibility: all, seed: 0 }
+    expect: { refused: QRY-1005 }
