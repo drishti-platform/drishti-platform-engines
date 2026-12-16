@@ -3,7 +3,7 @@
 name: Drishti Engines
 summary: >-
   The first-party platform engines of the Drishti family, one Maven module and one JAR each: capacity (the capacity planner, no inputs),
-  genomics-workbench (the genomics showcase's computations), indicators (derived economic figures), query (the pivot and BI query engine)
+  genomics-workbench (the genomics showcase's computations), analytics (the pivot and BI query engine)
   and python (approved Python on one process pool: approved code, the functions a pack declares, and the frame engine on Polars). Each is a function from contract tables to tables with its descriptor (and the product
   id a licence grants) and its kit cases, and each rides on the engine API's `EngineBase`.
 status: all five engines are built and pass their unit tests and the whole kit (laws, recorded cases, explanations, workbooks, gates); python is in the Java reactor under the guards
@@ -25,7 +25,7 @@ each JAR from its lib folder, checks the versions it was built against and the l
 
 | Engine | JAR | Product id | Inputs | Outputs | What it replaces |
 |---|---|---|---|---|---|
-| `capacity` | `engine-capacity` | `drishti-platform` | none (a calculator over parameters) | `figures`, `lines`, `catalogue` | the planner's three evaluators of one file (browser, `tools/sizing_planner.py`, the workbook template): one evaluator of `capacity/planner.yaml`, the explanation and the workbook generated from its steps (EN-55) |
+| `capacity` | `engine-capacity` | `drishti-platform` | none (a calculator over parameters) | `figures`, `lines`, `catalogue` | the planner's three evaluators of one file (browser, `tools/sizing_planner.py`, the workbook template): one evaluator of `capacity/planner.yaml` (a resource of `engine-capacity`), the explanation and the workbook generated from its steps (EN-55) |
 | `genomics-workbench` | `engine-genomics-workbench` | `drishti-genomics` | nine contracts of the genomics and protein packs | `summary`, `matrix-genes`, `matrix-cells`, `rounds`, `leaderboard` | `GenomicsBoard` and `ProteinBench` figures (summary, cohort matrix, activity by round, leaderboard) |
 | `indicators` | `engine-indicators` | `drishti-economy` | rows with `ECONOMY`, `INDICATOR`, `YEAR` (integer), `VALUE`, `UNIT`; Drishti binds the `macro-indicator` kind (`HISTORY` items) | `series`, `ranks` | nothing: the economy module computes no derived series today, so this is born as an engine |
 | `python` | `python/engine` (one JAR: descriptor, worker package, pool and binding) | `drishti-platform` | approved code (`code`, `platform/code-item@1`) and open frames | `measure`, `column`, `transform`, `visual`, `cell`, `function`, `check` | Drishti's python, pivot-function and reactive pools: named pools of workers on the host's worker seam (the supervisor starts them), strict sandbox for the code people write. The pool is host-side code (a JAR's kit scan forbids starting a process). It also runs the **functions a pack declares** (`@function`, one catalogue the host lists; inputs may be mapped files read in place, a function's own `memory:` limits its call, its log lines go to the logger of its pack) and the **frame engine** (`PolarsFrameEngine`: a plan of the frame contract run by Polars over Arrow files, also larger than memory). The memory limit of a worker is resident private memory: mapped files do not count. See [python/README.md](python/README.md) |
@@ -43,14 +43,14 @@ The engines build on Drishti API, Drishti Tools and Rachana (`java/pom.xml`: `en
 Each engine's kit cases carry answers recorded from the code it replaces, so parity is proven by running the kit against the host.
 
 * `capacity`: `tools/capacity_cases.py --drishti <checkout>` records the figures of Drishti's own browser evaluator
-  (`drishti_capacity.js` under Node) over `capacity/planner.yaml` at the three shapes of Drishti's committed test vectors (production, benchmark,
+  (`drishti_capacity.js` under Node) over `java/engine-capacity/src/main/resources/capacity/planner.yaml` at the three shapes of Drishti's committed test vectors (production, benchmark,
   large Java 25 with exposure) and two collector shapes, at full precision. The planner file is a verbatim copy; this repository becomes its home.
 * `genomics-workbench`: `tools/genomics_cases.py --drishti <checkout>` copies the inputs of Drishti's `ShowcaseTest` fixture (60 samples, 300
   variants, a 40-residue protein, three design rounds) into the cases and the expected tables from Drishti's committed `answers.json`.
 * `analytics` (the kit corpus, under `java/engine-analytics/tck/`): the 76 formulas of the pivot formula-parity corpus over regions by
-  desks with every total (`tck/parity/`, one case per formula under `tck/cases/query/formula-parity-*.yaml`, over `PivotFixture`'s 3,000 seeded rows
+  desks with every total (one case per formula in the four suites `tck/cases/query/formula-parity-{ratios,filters,maths,distinct}.yaml`, over `PivotFixture`'s 3,000 seeded rows
   written with a port of `java.util.Random`); `tck/cases/query/pivot.yaml` holds the hand cases. The cases are files of this repository, edited by hand
-  with the corpus (`java/engine-analytics/src/test/resources/formula-parity/`, the one home of the corpus).
+  with the corpus (`corpus.yaml` and `answers.json`, in `java/engine-analytics/src/test/resources/formula-parity/` for the unit test and mirrored in `tck/parity/formula-parity/`).
 * `indicators`: `tools/indicators_cases.py` writes cases from an independent Python oracle over nine series (no Drishti code to record).
 
 `tools/capacity_descriptor.py` writes the capacity descriptor from the planner file (every planner input is a parameter), so the two cannot drift.
@@ -58,7 +58,7 @@ Each engine's kit cases carry answers recorded from the code it replaces, so par
 ## Build and run in the IDE
 
 JDK 21. Build the engine API first (`drishti-api`: `engine-api`, the host and the kit) so `engine-api`, `engine-tck` and `engine-cli` are in the local repository, then
-`cd java && ./mvnw clean verify`. The python engine's worker needs **pyarrow** in its interpreter (`DRISHTI_PYTHON` names the one the integration tests use): this build only checks for it; if it is missing, install it yourself, e.g. `<python> -m pip install pyarrow`. IntelliJ launchers are in `run-configs/`, VS Code tasks of the same names in `drishti-platform-engines.code-workspace`.
+`cd java && ./mvnw clean verify`. The python engine's worker needs **pyarrow** in its interpreter (`DRISHTI_PYTHON` names the one the integration tests use): this build only checks for it; if it is missing, install it yourself, e.g. `<python> -m pip install pyarrow`. IntelliJ IDEA launchers are in `run-configs/` (`Engines: build all`, `Engines: test`, `Engines: check guards`, `Engines: install release (tag only)`; open the repository root and link `java/pom.xml`, JDK 21), VS Code tasks of the same names in `drishti-platform-engines.code-workspace`. For the Python worker (`python/worker`) open the repository root in PyCharm, mark `python/worker/src` as sources and `python/worker/tests` as tests, and use the interpreter you installed pyarrow into; the worker's tests need `DRISHTI_ENGINE_HOST_JAR` or `DRISHTI_WORKER_LIB` ([python/README.md](python/README.md)).
 
 ## Binding the two small engines
 

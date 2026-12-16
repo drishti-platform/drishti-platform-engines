@@ -182,6 +182,6 @@ frame call answers `PYT-4002: the frame engine needs polars>=2.0,<3 in <python>;
   (`integer overflow`). A `median` or `quantile` over NaN, a cast that does not fit, and an as-of join over a null, a NaN or an unsorted key are refused in the contract's words, all with the code `PYT-4002`.
 * **What it does not run.** Polars has one quantile rule the contract shares exactly, R7; rules R1 to R6, R8 and R9 are listed unsupported by the host's engine (`unsupported(plan)`) and run on the Java frame engine.
   The schema checks (an unknown column, a wrong type) are made on the Java side before a plan is sent.
-* **Same answers as Java.** `tests/data/frame-core.jsonl` is a copy of the Java engine's parity fixture (`parity/core.jsonl` in drishti-math); `test_frame_translate.py` runs every supported case through the translator
+* **Same answers as Java.** `python/worker/tests/data/frame-core.jsonl` is a copy of the Java engine's parity fixture (`parity/core.jsonl` in drishti-math); `test_frame_translate.py` runs every supported case through the translator
   and compares under the fixture's rules. The Polars tests carry the marker `polars` and fail, never skip, when Polars is missing.
 * `drishti_engine_python.frame_cli` runs a plan on files in process and prints the time of the collect and of the write apart; the benchmark uses it to measure the hop to the worker. It is not a product command.
