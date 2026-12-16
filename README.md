@@ -48,10 +48,10 @@ Each engine's kit cases carry answers recorded from the code it replaces, so par
 * `genomics-workbench`: `tools/genomics_cases.py --drishti <checkout>` copies the inputs of Drishti's `ShowcaseTest` fixture (60 samples, 300
   variants, a 40-residue protein, three design rounds) into the cases and the expected tables from Drishti's committed `answers.json`.
 * `analytics` (the kit corpus, under `java/engine-analytics/tck/`): the 76 formulas of the pivot formula-parity corpus over regions by
-  desks with every total (one case per formula in the four suites `tck/cases/query/formula-parity-{ratios,filters,maths,distinct}.yaml`, over `PivotFixture`'s 3,000 seeded rows
-  written with a port of `java.util.Random`); `tck/cases/query/pivot.yaml` holds the hand cases. The cases are files of this repository, edited by hand
+  desks with every total (one case per formula in the four suites `tck/cases/analytics/formula-parity-{ratios,filters,maths,distinct}.yaml`, over `PivotFixture`'s 3,000 seeded rows
+  written with a port of `java.util.Random`); `tck/cases/analytics/pivot.yaml` holds the hand cases. The cases are files of this repository, edited by hand
   with the corpus (`corpus.yaml` and `answers.json`, one home: `java/engine-analytics/src/test/resources/formula-parity/`, read by the unit test and the framework recorder).
-  The cases are kept for the engine kit; they are run through the framework in a later release (the unit test runs the same corpus today).
+  The kit runs in this build on the engine class (`AnalyticsKitIT`: the engine is host-resident, so the kit's class mode); the unit test runs the same corpus.
 * `indicators`: `tools/indicators_cases.py` writes cases from an independent Python oracle over nine series (no Drishti code to record).
 
 `tools/capacity_descriptor.py` writes the capacity descriptor from the planner file (every planner input is a parameter), so the two cannot drift.
