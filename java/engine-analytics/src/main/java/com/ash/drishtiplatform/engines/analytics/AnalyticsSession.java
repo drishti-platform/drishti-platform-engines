@@ -352,6 +352,14 @@ final class AnalyticsSession implements Session, Explaining {
             if (a.missing() != null) {
                 return a.missing();
             }
+            Set<String> dims = new java.util.TreeSet<>();
+            a.view().rows().forEach(d -> dims.add(d.id()));
+            a.view().columns().forEach(d -> dims.add(d.id()));
+            for (String dim : coords.keySet()) {
+                if (!dims.contains(dim)) {
+                    throw new EngineException("QRY-4001", Kind.REFUSED, "the cell " + cell + " is not in the view: its dimensions are " + dims);
+                }
+            }
             PivotProvider.Rows rows = a.core().drill(a.viewer(), a.view(), coords, offset, limit);
             return AnswerTables.rows(schema("rows"), rows.columns(), rows.rows(), offset);
         } catch (DrishtiException e) {
