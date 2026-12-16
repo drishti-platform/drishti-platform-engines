@@ -200,3 +200,43 @@ cases:
     source: "the descriptor: the split of changes already on an axis is refused (QRY-1005) before the other date is asked"
     request: { outputs: [ changes ], params: { view: { source: trades, rows: [ REGION ], values: [ { measure: "sum(PNL)", as: P } ] }, against: "2026-03-30", split-by: REGION }, visibility: all, seed: 0 }
     expect: { refused: QRY-1005 }
+
+  - id: member-rows-of-the-others-cell
+    source: "by hand: the Others member of a top 1 is written (others); it is made of several members, so its rows are not listed (QRY-4001)"
+    request: { outputs: [ rows ], params: { view: { source: trades, rows: [ REGION ], values: [ { measure: "sum(PNL)", as: P } ], top: { REGION: { n: 1, by: P } } }, cell: "REGION=(others)" }, visibility: all, seed: 0 }
+    expect: { refused: QRY-4001 }
+
+  - id: a-context-function-on-a-pivot
+    source: "the descriptor: share_of is a function of model queries, not a pivot value; a pivot writes pct_of_total (QRY-1004)"
+    request: { outputs: [ cells ], params: { view: { source: trades, rows: [ REGION ], values: [ "share_of(sum(PNL), over=[DESK])" ] } }, visibility: all, seed: 0 }
+    expect: { refused: QRY-1004 }
+
+  - id: once-per-parent-two-values-is-a-data-error
+    source: "by hand: with REGION as the parent, EMEA carries 10.5 and 4, APAC 2.25 and -1; AMER has no P&L. A parent with two values is a data error: an empty figure and a note"
+    request: { outputs: [ cells ], params: { view: { source: trades, rows: [ REGION ], values: [ { measure: "sum_once(PNL, REGION)", as: S } ] } }, visibility: all, seed: 0 }
+    expect:
+      status: complete
+      tables:
+        cells:
+          subset: true
+          columns: [ ROW, COLUMN, VALUE, NUMBER, NOTE ]
+          rows:
+            - [ "*", "*", S, null, "sum_once needs one value per parent: 2 parents carry 4 values" ]
+            - [ "REGION=AMER", "*", S, null, "no values in the cell" ]
+            - [ "REGION=APAC", "*", S, null, "sum_once needs one value per parent: 1 parent carries 2 values" ]
+            - [ "REGION=EMEA", "*", S, null, "sum_once needs one value per parent: 1 parent carries 2 values" ]
+
+  - id: once-per-parent-one-value
+    source: "by hand: each trade is its own parent, so every NOTIONAL is counted once: 100 + 50 + 20 + 10 + 30 = 210; AMER 30; APAC 20 + 10; EMEA 100 + 50"
+    request: { outputs: [ cells ], params: { view: { source: trades, rows: [ REGION ], values: [ { measure: "sum_once(NOTIONAL, ID)", as: S } ] } }, visibility: all, seed: 0 }
+    expect:
+      status: complete
+      tables:
+        cells:
+          subset: true
+          columns: [ ROW, COLUMN, VALUE, NUMBER, NOTE ]
+          rows:
+            - [ "*", "*", S, 210.0, null ]
+            - [ "REGION=AMER", "*", S, 30.0, null ]
+            - [ "REGION=APAC", "*", S, 30.0, null ]
+            - [ "REGION=EMEA", "*", S, 150.0, null ]

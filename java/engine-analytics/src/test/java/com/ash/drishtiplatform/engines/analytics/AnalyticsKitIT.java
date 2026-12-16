@@ -24,8 +24,8 @@ import org.junit.jupiter.api.Test;
 /** The kit on the engine as its host meets it: from the class path (the analytics engine is host-resident, so the kit's class mode, no JAR delivery group). */
 class AnalyticsKitIT {
 
-    /** Cases under tck/cases/analytics: 76 formula-parity cases + 19 hand cases (update when a case is added). */
-    static final int CASES = 95;
+    /** Cases under tck/cases/analytics: 76 formula-parity cases + 23 hand cases (update when a case is added). */
+    static final int CASES = 99;
 
     @Test
     void theEnginePassesTheKit() throws Exception {
