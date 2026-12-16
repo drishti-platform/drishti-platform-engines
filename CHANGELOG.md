@@ -22,6 +22,11 @@ Every engine descriptor and jar is 0.4.0. The Python worker package is the one P
 
 - **The worker takes the framework's features.** `--threads`, `--path` and `--host-site` (applied before the pyarrow check), the progress detail as the host's JSON document, a crashed call that says `the computation crashed (it ended without an answer)`, and `pivot_fn` served over the supervisor's channel (a call carries its code, loaded once per worker).
 - **One list, one artifact for both hosts.** `python/worker/src/index.txt` lists the package; `engines-python` has a resources-only `worker` classifier jar; the engine's `Sdk` reads the index.
+
+### Known issue
+
+- **`sum_once` / `avg_once` over a field that is not constant within its parent.** The answers are unreliable: the paths differ, and the in-memory result depends on the row order. Data where the field is constant within its parent gives correct answers. Fixed in the next release.
+
 ## 0.3.0 (2026-12-12)
 
 Every engine descriptor and jar is 0.3.0; builds on Drishti API 0.10.0 (engine API contract 0.1.3), Tools 1.2.0 and Rachana 1.8.0. A minor step before 1.0: the aggregate functions' SQL form moves to `SqlAggFunction` (below), which changes what a plug-in compiles against.
