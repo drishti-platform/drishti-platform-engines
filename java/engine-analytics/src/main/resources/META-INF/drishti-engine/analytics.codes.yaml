@@ -15,7 +15,7 @@ codes:
   - { code: QRY-1001, kind: REFUSED, meaning: "A request gives no view, or a cell, split or date that the output needs is missing." }
   - { code: QRY-1003, kind: REFUSED, meaning: "A view or a formula does not read: the words say where." }
   - { code: QRY-1004, kind: REFUSED, meaning: "A function is not known, or an aggregate is used where it cannot be (inside an aggregate, or a non-aggregate where one is needed)." }
-  - { code: QRY-1005, kind: REFUSED, meaning: "A measure names itself, directly or through others, two values are called the same, or the split of changes is already on an axis." }
+  - { code: QRY-1005, kind: REFUSED, meaning: "Two values of the view are called the same, or the split of changes is already on an axis." }
   - { code: QRY-1006, kind: NOT_PERMITTED, meaning: "The caller may not see a figure the view asks for (a masked field)." }
   - { code: QRY-2001, kind: LIMIT, meaning: "The answer would have more cells than the limit allows." }
   - { code: QRY-2002, kind: LIMIT, meaning: "The answer would have more cells of holistic measures (median, percentile) than the limit allows." }

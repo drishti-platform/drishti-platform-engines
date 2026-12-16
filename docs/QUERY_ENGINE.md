@@ -65,7 +65,7 @@ the pivot as shown, then Provenance, written by the pivot export. A workbook ove
 | `QRY-1001` | REFUSED | a request gives no view, or lacks the cell, split or date its output needs |
 | `QRY-1003` | REFUSED | a view or formula does not read |
 | `QRY-1004` | REFUSED | a function is not known, or an aggregate is used where it cannot be |
-| `QRY-1005` | REFUSED | a measure names itself, two values are called the same, or the split is already on an axis |
+| `QRY-1005` | REFUSED | two values of the view are called the same, or the split is already on an axis |
 | `QRY-1006` | NOT_PERMITTED | a figure the caller may not see |
 | `QRY-2001`, `QRY-2002` | LIMIT | more cells (or holistic cells) than the budget |
 | `QRY-2003` | LIMIT | more rows than one request reads |

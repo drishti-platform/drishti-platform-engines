@@ -44,13 +44,17 @@ import com.ash.drishtiplatform.api.error.DrishtiException;
 import com.ash.drishtiplatform.engines.analytics.cache.StateCache;
 import com.ash.drishtiplatform.engines.analytics.core.PivotCore;
 import com.ash.drishtiplatform.engines.analytics.export.PivotExport;
+import com.ash.drishtiplatform.engines.analytics.formula.FormulaLowering;
+import com.ash.drishtiplatform.engines.analytics.functions.ViewRefusal;
 import com.ash.drishtiplatform.engines.analytics.rows.RowsProvider;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.SortedMap;
 import java.util.TreeMap;
@@ -202,9 +206,9 @@ final class AnalyticsSession implements Session, Explaining {
         try {
             view = PivotView.parse(spec);
         } catch (DrishtiException e) {
-            throw refused(e);
+            throw refused(e, spec);
         } catch (RuntimeException e) {
-            throw new EngineException("QRY-1003", Kind.REFUSED, "the view does not read: " + e.getMessage());
+            throw new EngineException(codeOf(e, spec), Kind.REFUSED, "the view does not read: " + e.getMessage());
         }
         if (view.source() == null || view.source().isBlank()) {
             throw new EngineException("QRY-1003", Kind.REFUSED, "the view names no source table");
@@ -237,23 +241,59 @@ final class AnalyticsSession implements Session, Explaining {
         try {
             return a.core().query(a.viewer(), a.view());
         } catch (DrishtiException e) {
-            throw refused(e);
-        } catch (IllegalArgumentException e) {
-            throw new EngineException("QRY-1003", Kind.REFUSED, String.valueOf(e.getMessage()));
+            throw refused(e, null);
+        } catch (IllegalArgumentException | FormulaLowering.FormulaException e) {
+            throw new EngineException(codeOf(e, null), Kind.REFUSED, String.valueOf(e.getMessage()));
         }
     }
 
-    /** The pivot engine's refusals in this engine's codes. */
-    private static EngineException refused(DrishtiException e) {
+    /** The pivot engine's refusals in this engine's codes; {@code spec} is the request's view map (null once the view has read). */
+    static EngineException refused(DrishtiException e, Map<String, Object> spec) {
         String w = e.getMessage();
         return switch (e.errorCode().name()) {
             case "PIVOT_TOO_MANY_CELLS" -> new EngineException(w.contains("holistic") ? "QRY-2002" : "QRY-2001", Kind.LIMIT, w);
             case "PIVOT_NOT_FOUND" -> new EngineException("QRY-4001", Kind.REFUSED, w);
             case "FORBIDDEN", "PIVOT_MASKED" -> new EngineException("QRY-1006", Kind.NOT_PERMITTED, w);
-            default -> new EngineException(w.contains("names itself") || w.contains("called the same") ? "QRY-1005"
-                    : w.contains("unknown function") || w.contains("inside an aggregate") || w.contains("is not an aggregate") ? "QRY-1004" : "QRY-1003",
-                    Kind.REFUSED, w);
+            default -> new EngineException(codeOf(e, spec), Kind.REFUSED, w);
         };
+    }
+
+    /**
+     * The code of a refused view, chosen by what the refusal is and never by its words: a function that is not known, or an aggregate used
+     * where it cannot be, is QRY-1004 (a {@link ViewRefusal}, or a formula refusal that says so, anywhere in the causes); two values of the
+     * view with one label are QRY-1005 (read from the request's view); anything else is QRY-1003.
+     */
+    private static String codeOf(Throwable e, Map<String, Object> spec) {
+        for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof ViewRefusal || t instanceof FormulaLowering.FormulaException f && f.why() != null) {
+                return "QRY-1004";
+            }
+        }
+        return twoLabels(spec) ? "QRY-1005" : "QRY-1003";
+    }
+
+    /** Whether two values of the view map carry one label (a string is a measure with no {@code as}). */
+    private static boolean twoLabels(Map<String, Object> spec) {
+        if (spec == null || !(spec.get("values") instanceof List<?> values)) {
+            return false;
+        }
+        Set<String> labels = new HashSet<>();
+        for (Object o : values) {
+            try {
+                PivotView.Value v = o instanceof Map<?, ?> m ? new PivotView.Value(text(m.get("measure")), text(m.get("as")), text(m.get("showAs")))
+                        : new PivotView.Value(String.valueOf(o), null, null);
+                if (!labels.add(v.label())) {
+                    return true;
+                }
+            } catch (RuntimeException unreadable) {
+                return false;                                           // a value that does not read is refused for that, not for a repeat
+            }
+        }
+        return false;
+    }
+
+    private static String text(Object o) {
+        return o == null ? null : String.valueOf(o);
     }
 
     /**
