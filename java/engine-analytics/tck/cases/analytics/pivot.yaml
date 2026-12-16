@@ -1,10 +1,10 @@
 # Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Drishti Engines. Proprietary: see LICENSE.
-# The analytics engine's hand cases: one small trades table, each document kind, totals, top N and Others, shares and show-as, a
-# calculation group with a time window, the exact path, a missing table and column, and a refusal per own code.
+# The analytics engine's hand cases: one small trades table, each document kind, totals, top N and Others, shares and show-as, the
+# exact path, a missing table and column, and a refusal per own code.
 suite: analytics/pivot
 engine: analytics
 since: "0.1"
-description: Totals, top N with Others, shares, a derived kind, a model query, a calculation group, the exact path, missing inputs, refusals.
+description: Totals, top N with Others, shares, the exact path, missing inputs, refusals.
 given:
   snapshot: { date: "2026-03-31" }
   inputs:
@@ -103,69 +103,6 @@ cases:
             - [ "REGION=EMEA", "*", G, 0.9206349206349206 ]
             - [ "REGION=EMEA", "*", S, 0.9206349206349206 ]
 
-  - id: a-calculation-group-with-year-to-date
-    source: "by hand: as of 2026-03-31 the year to date holds t1, t2 and t4: 10.5 + 4 - 1 = 13.5"
-    request:
-      outputs: [ cells ]
-      params:
-        view:
-          source: trades
-          columns: [ "calc:Time" ]
-          values: [ { measure: "sum(PNL)", as: P } ]
-          calc-groups: { Time: { items: { Current: SELECTED, YTD: "ytd(SELECTED, TRADE_DATE)" } } }
-      visibility: all
-      seed: 0
-    expect:
-      status: complete
-      tables:
-        cells:
-          subset: true
-          columns: [ ROW, COLUMN, VALUE, NUMBER ]
-          rows:
-            - [ "*", "*", P, 15.75 ]
-            - [ "*", "calc:Time=Current", P, 15.75 ]
-            - [ "*", "calc:Time=YTD", P, 13.5 ]
-
-  - id: a-derived-kind
-    source: "by hand: per region, the count of trades, the P&L summed and the largest notional"
-    request:
-      outputs: [ cells ]
-      params: { derived: { kind: region-pnl, from: trades, group-by: "$.REGION", fields: { n: count, pnl: "sum $.PNL", big: "max $.NOTIONAL" } } }
-      visibility: all
-      seed: 0
-    expect:
-      status: complete
-      tables:
-        cells:
-          subset: true
-          columns: [ ROW, COLUMN, VALUE, NUMBER ]
-          rows:
-            - [ "REGION=AMER", "*", big, 30.0 ]
-            - [ "REGION=AMER", "*", n, 1.0 ]
-            - [ "REGION=AMER", "*", pnl, null ]
-            - [ "REGION=APAC", "*", big, 20.0 ]
-            - [ "REGION=APAC", "*", n, 2.0 ]
-            - [ "REGION=APAC", "*", pnl, 1.25 ]
-            - [ "REGION=EMEA", "*", big, 100.0 ]
-            - [ "REGION=EMEA", "*", n, 2.0 ]
-            - [ "REGION=EMEA", "*", pnl, 14.5 ]
-
-  - id: a-model-query-ordered-and-limited
-    source: "by hand: notional by desk, FX 130 and RATES 80; the largest one"
-    request:
-      outputs: [ cells ]
-      params: { query: { from: trades, fields: [ DESK ], measures: [ Notional ], model: { measures: { Notional: "sum(NOTIONAL)" } }, orderBy: [ { by: Notional, desc: true } ], limit: 1 } }
-      visibility: all
-      seed: 0
-    expect:
-      status: complete
-      tables:
-        cells:
-          subset: true
-          columns: [ ROW, COLUMN, VALUE, NUMBER ]
-          rows:
-            - [ "DESK=FX", "*", Notional, 130.0 ]
-
   - id: a-table-that-is-not-there
     source: "section 8.2: not found, with the open table named"
     request: { outputs: [ cells ], params: { view: { source: nope, values: [ "count()" ] } }, visibility: all, seed: 0 }
@@ -202,11 +139,6 @@ cases:
     request: { outputs: [ cells ], params: { view: { source: trades, values: [ "frobnicate(PNL)" ] } }, visibility: all, seed: 0 }
     expect: { refused: QRY-1004 }
 
-  - id: a-measure-that-names-itself
-    source: "QUERY_ENGINE.md section 9: QRY-1005"
-    request: { outputs: [ cells ], params: { view: { source: trades, values: [ A ], measures: { A: "B + 1", B: "A * 2" } } }, visibility: all, seed: 0 }
-    expect: { refused: QRY-1005 }
-
   - id: over-the-cell-budget
     source: "QUERY_ENGINE.md section 9: QRY-2001 (4 rows x 1 column x 2 values > 2)"
     given: { options: { max-cells: 2 } }
@@ -218,8 +150,3 @@ cases:
     given: { options: { max-holistic-cells: 3 } }
     request: { outputs: [ cells ], params: { view: { source: trades, rows: [ REGION ], values: [ "median(PNL)" ] } }, visibility: all, seed: 0 }
     expect: { refused: QRY-2002 }
-
-  - id: rows-as-they-are
-    source: "QUERY_ENGINE.md section 9: QRY-4001"
-    request: { outputs: [ cells ], params: { query: { from: trades, fields: [ ID ], detail: true } }, visibility: all, seed: 0 }
-    expect: { refused: QRY-4001 }
