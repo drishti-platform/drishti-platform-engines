@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Drishti Engines. Proprietary: see LICENSE.
 # From the formula-parity corpus and answers.json of PivotFormulaParityTest (src/test/resources/formula-parity).
-suite: query/formula-parity-distinct
-engine: query
+suite: analytics/formula-parity-distinct
+engine: analytics
 since: "0.1"
 description: The distinct formulas of Drishti's pivot formula parity corpus over regions by desks with every total, against the answers recorded on the old parser.
 given:

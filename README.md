@@ -50,7 +50,7 @@ Each engine's kit cases carry answers recorded from the code it replaces, so par
 * `analytics` (the kit corpus, under `java/engine-analytics/tck/`): the 76 formulas of the pivot formula-parity corpus over regions by
   desks with every total (one case per formula in the four suites `tck/cases/query/formula-parity-{ratios,filters,maths,distinct}.yaml`, over `PivotFixture`'s 3,000 seeded rows
   written with a port of `java.util.Random`); `tck/cases/query/pivot.yaml` holds the hand cases. The cases are files of this repository, edited by hand
-  with the corpus (`corpus.yaml` and `answers.json`, in `java/engine-analytics/src/test/resources/formula-parity/` for the unit test and mirrored in `tck/parity/formula-parity/`).
+  with the corpus (`corpus.yaml` and `answers.json`, one home: `java/engine-analytics/src/test/resources/formula-parity/`, read by the unit test and the framework recorder).
   The cases are kept for the engine kit; they are run through the framework in a later release (the unit test runs the same corpus today).
 * `indicators`: `tools/indicators_cases.py` writes cases from an independent Python oracle over nine series (no Drishti code to record).
 

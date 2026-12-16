@@ -1,8 +1,8 @@
 # Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Drishti Engines. Proprietary: see LICENSE.
-# The query engine's hand cases: one small trades table, each document kind, totals, top N and Others, shares and show-as, a
+# The analytics engine's hand cases: one small trades table, each document kind, totals, top N and Others, shares and show-as, a
 # calculation group with a time window, the exact path, a missing table and column, and a refusal per own code.
-suite: query/pivot
-engine: query
+suite: analytics/pivot
+engine: analytics
 since: "0.1"
 description: Totals, top N with Others, shares, a derived kind, a model query, a calculation group, the exact path, missing inputs, refusals.
 given:
