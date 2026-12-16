@@ -25,11 +25,15 @@ import org.junit.jupiter.api.Test;
 /** The kit on the packaged JAR, as a host will meet it: every case, every law, the explanations and the workbooks, the gates. */
 class WorkbenchKitIT {
 
+    /** The cases under tck/cases (update when a case is added). */
+    private static final int CASES = 16;
+
     @Test
     void theEnginePassesTheKit() throws Exception {
         List<KitRun.Report> reports = KitRun.jar(Path.of(System.getProperty("engine.jar")),
                 new KitRun.Settings(Path.of(System.getProperty("engine.cases")), Path.of(System.getProperty("engine.kit.out")), null, null));
         assertThat(reports).extracting(KitRun.Report::engine).containsExactly("genomics-workbench");
+        assertThat(reports.get(0).cases()).isEqualTo(CASES);   // a run that matches no case must fail, never pass
         assertThat(reports.get(0).failures()).isEmpty();
         assertThat(reports.get(0).lawsPassed()).contains("repeat", "threads", "batching", "order", "filter-equivalence", "interleaving", "explain", "isolation");
     }

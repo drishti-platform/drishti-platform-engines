@@ -25,11 +25,15 @@ import org.junit.jupiter.api.Test;
 /** The kit on the packaged python JAR, as a host (or the engine-tck CLI) meets it: its cases recorded from Drishti's tests, over a real worker on the Python the operator provides. */
 class PythonKitIT {
 
+    /** The cases under tck/cases (update when a case is added). */
+    private static final int CASES = 27;
+
     @Test
     void theEnginePassesTheKit() throws Exception {
         java.util.List<KitRun.Report> reports = KitRun.jar(Path.of(System.getProperty("engine.jar")),
                 new KitRun.Settings(Path.of(System.getProperty("engine.cases")), Path.of(System.getProperty("engine.kit.out")), null, null));
         assertThat(reports).extracting(KitRun.Report::engine).containsExactly("python");
+        assertThat(report.cases()).isEqualTo(CASES);   // a run that matches no case must fail, never pass
         KitRun.Report report = reports.get(0);
         assertThat(report.failures()).isEmpty();
     }
