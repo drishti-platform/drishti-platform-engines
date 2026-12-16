@@ -161,7 +161,7 @@ params:
     label: Cell
     help: >-
       The cell whose member rows the rows output lists, in canonical form: the dimensions sorted by name, each DIM=member, joined by |
-      (DESK=FX|month=2026-10); * for the grand total.
+      (DESK=FX|month=2026-10); * for the grand total; (others) for the Others member.
   offset:
     type: int
     default: 0
@@ -181,7 +181,8 @@ outputs:
     about: >-
       One row per cell, value and total of the answer: ROW and COLUMN are the cell's coordinates on each axis in canonical form
       (DIM=member joined by |, dimensions sorted by name; * for the total), VALUE the value's label. NUMBER is the finished
-      figure of the pivot engine's aggregation state (exact to relative 1e-12); TEXT carries a figure that is not a number.
+      figure of the pivot engine's aggregation state (exact to relative 1e-12); TEXT carries a figure that is not a number. An Others member
+      of a top N is written (others).
     params: [ view ]
     key: [ ROW, COLUMN, VALUE ]
     columns:
@@ -196,7 +197,7 @@ outputs:
     title: Axis members
     about: >-
       One row per node of each axis: its path, depth, dimension and member, its parent, whether its children were computed, whether it
-      is the Others member of a top N, and its place on the axis after sorting and top N.
+      is the Others member of a top N (written (others)), and its place on the axis after sorting and top N.
     params: [ view ]
     key: [ AXIS, PATH ]
     order: [ AXIS, ORDINAL ]

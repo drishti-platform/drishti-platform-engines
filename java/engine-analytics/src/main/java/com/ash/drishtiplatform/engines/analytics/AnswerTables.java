@@ -31,7 +31,19 @@ import java.util.TreeMap;
  */
 final class AnswerTables {
 
+    /** How the Others member of a top N is written in every output (the pivot engine's own sentinel holds a NUL, which no text format keeps). */
+    static final String OTHERS_TEXT = "(others)";
+
     private AnswerTables() {}
+
+    /** The canonical key, or a member, with the pivot engine's Others sentinel written {@link #OTHERS_TEXT}; null is null. */
+    static String shown(String canonical) {
+        return canonical == null ? null : canonical.replace(CellKey.OTHERS, OTHERS_TEXT);
+    }
+
+    private static Object shown(Object canonical) {
+        return canonical instanceof String s ? shown(s) : canonical;
+    }
 
     /** One row per cell and value: coordinates, label, figure, text, rows and the note that says why a figure is empty. */
     @SuppressWarnings("unchecked")
@@ -56,7 +68,7 @@ final class AnswerTables {
                 for (Map<String, Object> m : measures) {
                     String label = String.valueOf(m.get("label"));
                     Object v = values.get(label);
-                    t.row(r.get("key"), c.get("key"), label, v instanceof Number n ? (Object) n.doubleValue() : null,
+                    t.row(shown(r.get("key")), shown(c.get("key")), label, v instanceof Number n ? (Object) n.doubleValue() : null,
                             v == null || v instanceof Number ? null : String.valueOf(v), members, notes.get(label));
                 }
             }
@@ -76,7 +88,7 @@ final class AnswerTables {
                 }
                 List<List<String>> path = (List<List<String>>) n.get("path");
                 String parent = path.isEmpty() ? null : CellKey.of(coords(path.subList(0, path.size() - 1))).canonical();
-                t.row(axis, n.get("key"), ((Number) n.get("depth")).longValue(), n.get("dim"), n.get("value"), parent,
+                t.row(axis, shown(n.get("key")), ((Number) n.get("depth")).longValue(), n.get("dim"), shown(n.get("value")), shown(parent),
                         Boolean.TRUE.equals(n.get("expanded")), "others".equals(n.get("kind")), ordinal++);
             }
         }
@@ -89,13 +101,14 @@ final class AnswerTables {
         return m;
     }
 
-    /** The coordinates of a canonical key ({@code DESK=FX|month=2026-10}; {@code *} is none). */
+    /** The coordinates of a canonical key ({@code DESK=FX|month=2026-10}; {@code *} is none; the member {@code (others)} is the Others member). */
     static SortedMap<String, String> read(String canonical) {
         SortedMap<String, String> m = new TreeMap<>();
         for (String part : canonical == null ? new String[0] : canonical.split("\\|")) {
             int eq = part.indexOf('=');
             if (eq > 0) {
-                m.put(part.substring(0, eq), part.substring(eq + 1));
+                String member = part.substring(eq + 1);
+                m.put(part.substring(0, eq), OTHERS_TEXT.equals(member) ? CellKey.OTHERS : member);
             }
         }
         return m;
@@ -115,8 +128,8 @@ final class AnswerTables {
             for (int i = 0; i < t.rows(); i++) {
                 SortedMap<String, String> col = read(t.texts("COLUMN")[i]);
                 String by = col.remove(split);
-                String k = t.texts("ROW")[i] + "\u0000" + (col.isEmpty() ? "*" : CellKey.of(col).canonical()) + "\u0000" + t.texts("VALUE")[i] + "\u0000"
-                        + (by == null ? "*" : by);
+                String k = t.texts("ROW")[i] + "\u0000" + (col.isEmpty() ? "*" : shown(CellKey.of(col).canonical())) + "\u0000" + t.texts("VALUE")[i] + "\u0000"
+                        + (by == null ? "*" : shown(by));
                 Double[] ba = rows.computeIfAbsent(k, x -> new Double[2]);
                 ba[side] = t.isNull("NUMBER", i) ? null : t.numbers("NUMBER")[i];
             }
@@ -125,7 +138,7 @@ final class AnswerTables {
         rows.forEach((k, ba) -> {
             String[] p = k.split("\u0000", -1);
             Double change = ba[0] == null && ba[1] == null ? null : (ba[1] == null ? 0 : ba[1]) - (ba[0] == null ? 0 : ba[0]);
-            out.row(p[0], p[1], p[2], p[3], ba[0], ba[1], change);
+            out.row(shown(p[0]), shown(p[1]), p[2], shown(p[3]), ba[0], ba[1], change);
         });
         return out.build();
     }
