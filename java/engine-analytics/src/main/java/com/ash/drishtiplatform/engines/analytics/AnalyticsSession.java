@@ -37,13 +37,13 @@ import com.ash.drishtiplatform.api.engine.Missing;
 import com.ash.drishtiplatform.api.engine.Request;
 import com.ash.drishtiplatform.api.engine.Session;
 import com.ash.drishtiplatform.api.engine.Snapshot;
+import com.ash.drishtiplatform.api.engine.Step;
 import com.ash.drishtiplatform.api.engine.Steps;
 import com.ash.drishtiplatform.api.engine.Table;
 import com.ash.drishtiplatform.api.engine.TableSchema;
 import com.ash.drishtiplatform.api.error.DrishtiException;
 import com.ash.drishtiplatform.engines.analytics.cache.StateCache;
 import com.ash.drishtiplatform.engines.analytics.core.PivotCore;
-import com.ash.drishtiplatform.engines.analytics.export.PivotExport;
 import com.ash.drishtiplatform.engines.analytics.formula.FormulaLowering;
 import com.ash.drishtiplatform.engines.analytics.functions.ViewRefusal;
 import com.ash.drishtiplatform.engines.analytics.rows.RowsProvider;
@@ -361,56 +361,151 @@ final class AnalyticsSession implements Session, Explaining {
                 }
             }
             PivotProvider.Rows rows = a.core().drill(a.viewer(), a.view(), coords, offset, limit);
+            if (offset == 0 && rows.rows().isEmpty()) {
+                throw new EngineException("QRY-4001", Kind.REFUSED, "the cell " + cell + " is not in the view: no row of the table is in it");
+            }
             return AnswerTables.rows(schema("rows"), rows.columns(), rows.rows(), offset);
         } catch (DrishtiException e) {
             throw new EngineException("QRY-4001", Kind.REFUSED, e.getMessage());
         }
     }
 
-    @Override
-    @SuppressWarnings("unchecked")
-    public Explanation explain(Request request, Cell cell, Control control) throws EngineException {
-        if (!"cells".equals(cell.output()) || !"NUMBER".equals(cell.column()) || cell.key().get("VALUE") == null) {
-            throw new EngineException("ENG-3005", Kind.REFUSED, "only NUMBER of cells is explained here");
-        }
-        Map<String, Object> answer;
-        try (Asked a = asked(request, view(request.params()), List.of("cells"))) {
-            if (a.missing() != null) {
-                throw new EngineException("ENG-3005", Kind.REFUSED, a.missing().words());
+    /** The row of the cells table that a cell names ({@code ROW}, {@code COLUMN}, {@code VALUE}), or -1. */
+    private static int rowOf(Table cells, Cell cell) {
+        for (int i = 0; i < cells.rows(); i++) {
+            if (cells.texts("ROW")[i].equals(cell.key().get("ROW")) && cells.texts("COLUMN")[i].equals(cell.key().get("COLUMN"))
+                    && cells.texts("VALUE")[i].equals(cell.key().get("VALUE"))) {
+                return i;
             }
-            answer = query(a);
         }
-        Map<String, Map<String, Object>> cells = (Map<String, Map<String, Object>>) answer.get("cells");
-        Map<String, Object> found = cells.get(cell.key().get("ROW") + "|" + cell.key().get("COLUMN"));
-        String label = cell.key().get("VALUE");
-        if (found == null || !((Map<String, Object>) found.get("values")).containsKey(label)) {
-            throw new EngineException("ENG-3005", Kind.REFUSED, "the cell " + cell.key() + " is not in the answer");
+        return -1;
+    }
+
+    /**
+     * The member values of one cell of a plain measure, as the caller may see them: the field's non-null numbers (for {@code count()}, the
+     * rows' ordinals). Null when the cell has more rows than {@code workbook-rows}, is the Others member, or its field is not a number.
+     */
+    private List<Double> members(Asked a, Table cells, int row, Plain.Fn fn) {
+        long rows = cells.integers("ROWS")[row];
+        if (rows > settings.workbookRows()) {
+            return null;
         }
-        Object value = ((Map<String, Object>) found.get("values")).get(label);
-        Object members = found.get("members");
-        return new Explanation(cell, value, List.of(
-                Steps.of("members", "Rows in the cell", "rows", Map.of("rows", members == null ? 0 : members), members),
-                Steps.opaque("figure", "The figure of " + label, "made by the pivot engine's own aggregation function from the cell's rows, merged in a fixed order",
-                        null, value)));
+        List<Double> out = new ArrayList<>();
+        if (fn.field() == null) {
+            for (long i = 0; i < rows; i++) {
+                out.add((double) i);
+            }
+            return out;
+        }
+        SortedMap<String, String> coords = AnswerTables.read(cells.texts("ROW")[row]);
+        coords.putAll(AnswerTables.read(cells.texts("COLUMN")[row]));
+        try {
+            for (int offset = 0; ; offset += PivotCore.DRILL_PAGE_MAX) {
+                PivotProvider.Rows page = a.core().drill(a.viewer(), a.view(), coords, offset, PivotCore.DRILL_PAGE_MAX);
+                int at = page.columns().indexOf(fn.field());
+                if (at < 0) {
+                    return null;
+                }
+                for (List<Object> r : page.rows()) {
+                    Object v = r.get(at);
+                    if (v instanceof Double d) {
+                        out.add(d);
+                    } else if (v != null) {
+                        return null;                                    // a field of text: its figure is the engine's
+                    }
+                }
+                if (page.rows().size() < PivotCore.DRILL_PAGE_MAX || out.size() > settings.workbookRows()) {
+                    break;
+                }
+            }
+        } catch (DrishtiException refused) {
+            return null;                                                // an Others member, or a cell the view no longer holds
+        }
+        return out.size() > settings.workbookRows() ? null : out;
     }
 
     @Override
-    @SuppressWarnings("unchecked")
-    public void workbook(Request request, OutputStream out, Control control) throws EngineException, IOException {
-        Map<String, Object> answer;
+    public Explanation explain(Request request, Cell cell, Control control) throws EngineException {
+        if ("changes".equals(cell.output()) && List.of("BEFORE", "AFTER", "CHANGE").contains(cell.column())) {
+            return explainChange(request, cell, control);
+        }
+        if (!"cells".equals(cell.output()) || !"NUMBER".equals(cell.column()) || cell.key().get("VALUE") == null) {
+            throw new EngineException("ENG-3005", Kind.REFUSED, "only NUMBER of cells, and BEFORE, AFTER and CHANGE of changes, are explained here");
+        }
         try (Asked a = asked(request, view(request.params()), List.of("cells"))) {
             if (a.missing() != null) {
                 throw new EngineException("ENG-3005", Kind.REFUSED, a.missing().words());
             }
-            answer = query(a);
+            Table cells = AnswerTables.cells(schema("cells"), query(a));
+            int row = rowOf(cells, cell);
+            if (row < 0 || cells.isNull("NUMBER", row)) {
+                throw new EngineException("ENG-3005", Kind.REFUSED, "the cell " + cell.key() + " is not a figure of the answer");
+            }
+            Double value = cells.numbers("NUMBER")[row];
+            String label = cell.key().get("VALUE");
+            Step members = Steps.of("members", "Rows in the cell", "rows", Map.of("rows", cells.integers("ROWS")[row]), cells.integers("ROWS")[row]);
+            Plain.Fn fn = Plain.of(a.view()).get(label);
+            List<Double> values = fn == null ? null : members(a, cells, row, fn);
+            return new Explanation(cell, value, List.of(members, values == null ? CellSteps.opaque(label, AnalyticsBook.dataCell(row), value)
+                    : CellSteps.figure(label, fn, values, value)));
         }
-        long cells = ((Map<String, Object>) answer.get("cells")).size();
-        if (cells > settings.workbookRows()) {
-            throw new EngineException("ENG-5004", Kind.LIMIT, "the workbook would hold " + cells + " cells, more than the limit of " + settings.workbookRows()
-                    + " (option workbook-rows)");
+    }
+
+    private Explanation explainChange(Request request, Cell cell, Control control) throws EngineException {
+        Object c = changes(request, control);
+        if (c instanceof Missing m) {
+            throw new EngineException("ENG-3005", Kind.REFUSED, m.words());
+        }
+        Table t = (Table) c;
+        for (int i = 0; i < t.rows(); i++) {
+            if (t.texts("ROW")[i].equals(cell.key().get("ROW")) && t.texts("COLUMN")[i].equals(cell.key().get("COLUMN"))
+                    && t.texts("VALUE")[i].equals(cell.key().get("VALUE")) && t.texts("BY")[i].equals(cell.key().get("BY"))) {
+                if (t.isNull(cell.column(), i)) {
+                    break;
+                }
+                Double before = t.isNull("BEFORE", i) ? null : t.numbers("BEFORE")[i];
+                Double after = t.isNull("AFTER", i) ? null : t.numbers("AFTER")[i];
+                return new Explanation(cell, t.numbers(cell.column())[i], CellSteps.change(cell.column(), i, before, after, t.numbers("CHANGE")[i]));
+            }
+        }
+        throw new EngineException("ENG-3005", Kind.REFUSED, "the cell " + cell.key() + " is not a figure of the answer");
+    }
+
+    @Override
+    public void workbook(Request request, OutputStream out, Control control) throws EngineException, IOException {
+        Table cells = null;
+        AnalyticsBook.Named named = null;
+        try (Asked a = asked(request, view(request.params()), List.of("cells"))) {
+            if (a.missing() == null) {
+                cells = AnswerTables.cells(schema("cells"), query(a));
+                limit(cells.rows());
+                Map<String, Plain.Fn> plain = Plain.of(a.view());
+                int row = AnalyticsBook.named(cells, plain.keySet(), (int) Math.min(Integer.MAX_VALUE, settings.workbookRows()));
+                if (row >= 0) {
+                    Plain.Fn fn = plain.get(cells.texts("VALUE")[row]);
+                    List<Double> values = fn == null ? null : members(a, cells, row, fn);
+                    named = new AnalyticsBook.Named(row, values == null ? null : fn.function(), values == null ? null : fn.field(), values);
+                }
+            }
+        }
+        Table changes = null;
+        if (request.outputs().contains("changes")) {
+            Object c = changes(request, control);
+            if (c instanceof Table t) {
+                changes = t;
+                limit(t.rows());
+            }
         }
         control.check();
-        PivotExport.xlsx(answer, out, request.actor(), context.clock().instant().toString());
+        AnalyticsBook.write(out, cells, changes, named);
+    }
+
+    /** The workbook's Data sheet holds one row a table row: refused with the count when over {@code workbook-rows}. */
+    private void limit(int rows) throws EngineException {
+        if (rows > settings.workbookRows()) {
+            throw new EngineException("ENG-5004", Kind.LIMIT, "the workbook would hold " + rows + " rows, more than the limit of " + settings.workbookRows()
+                    + " (option workbook-rows)");
+        }
     }
 
     @Override
