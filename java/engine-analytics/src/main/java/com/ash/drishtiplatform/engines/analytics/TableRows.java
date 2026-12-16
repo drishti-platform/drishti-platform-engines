@@ -69,17 +69,15 @@ final class TableRows {
                 hold.resize(bytes(rows.size() + (long) n, names.size()));   // a table of unknown size is accounted as it is read
             }
             String[][] texts = new String[names.size()][];
-            double[][] numbers = new double[names.size()][];
             for (int c = 0; c < texts.length; c++) {
-                texts[c] = b.texts(names.get(c));
-                numbers[c] = b.numbers(names.get(c));
+                texts[c] = b.texts(names.get(c));      // the table declares no column types: every column is read as text, a number column is the one whose text is a number's canonical form
             }
             for (int r = 0; r < n; r++) {
                 Object[] row = new Object[texts.length];
                 for (int c = 0; c < row.length; c++) {
                     String t = texts[c][r];
                     row[c] = t;
-                    if (t != null && number[c] && !t.equals(text(numbers[c][r]))) {
+                    if (t != null && number[c] && !isNumberText(t)) {
                         number[c] = false;
                     }
                 }
@@ -96,6 +94,15 @@ final class TableRows {
             }
         }
         return new RowsProvider(source, source, fields, rows);
+    }
+
+    /** Whether {@code t} is a number as the host writes it as text (see {@link #text}): the text reads as a double and writes back unchanged. */
+    private static boolean isNumberText(String t) {
+        try {
+            return t.equals(text(Double.parseDouble(t)));
+        } catch (NumberFormatException e) {
+            return false;                              // the text is not a number: a plain parse of the text, not a probe of a typed column
+        }
     }
 
     /** A number as the host writes it as text: a whole number without a decimal point. */
