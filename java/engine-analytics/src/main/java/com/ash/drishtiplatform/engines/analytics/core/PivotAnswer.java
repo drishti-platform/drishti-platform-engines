@@ -218,7 +218,8 @@ final class PivotAnswer {
             }
             vals.put(f.label(), v);
             if (v == null) {
-                notes.put(f.label(), st == null ? "not computed" : f.fn().emptyNote());
+                String why = st != null && f.fn() instanceof com.ash.drishtiplatform.engines.analytics.functions.StateNote n ? n.note(st) : null;
+                notes.put(f.label(), st == null ? "not computed" : why != null ? why : f.fn().emptyNote());
             }
         }
         e.put("values", vals);

@@ -34,7 +34,7 @@ import java.util.Map;
  * figures shown; a formula with a median is holistic). In SQL it is its parts' state expressions over the row expressions, so the tabular
  * provider computes it in the same {@code GROUPING SETS} statement as any built-in.
  */
-public final class FormulaFunction implements SqlAggFunction<Object> {
+public final class FormulaFunction implements SqlAggFunction<Object>, com.ash.drishtiplatform.engines.analytics.functions.StateNote {
 
     /** One aggregate of the formula: the built-in, its row inputs and its condition. */
     record Part(String text, AggFunction<Object> fn, List<RowExpr> args, RowExpr where, boolean countRows) {}
@@ -261,6 +261,21 @@ public final class FormulaFunction implements SqlAggFunction<Object> {
     @Override
     public String emptyNote() {
         return "no values in the cell, or a division by zero";
+    }
+
+    /** The first part's note that says the data is wrong (a parent with two values), so a formula around a once function carries it. */
+    @Override
+    public String note(Object state) {
+        Object[] s = (Object[]) state;
+        for (int i = 0; i < parts.size(); i++) {
+            if (parts.get(i).fn() instanceof com.ash.drishtiplatform.engines.analytics.functions.StateNote n) {
+                String words = n.note(s[i]);
+                if (words != null) {
+                    return words;
+                }
+            }
+        }
+        return null;
     }
 
     @Override
