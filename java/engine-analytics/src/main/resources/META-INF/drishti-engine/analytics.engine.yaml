@@ -65,7 +65,7 @@ options:
     default: 100000
     min: 1
     label: Workbook row limit
-    help: A workbook whose Data sheet would hold more rows is refused with the count (QRY-3003).
+    help: A workbook whose Data sheet would hold more rows is refused with the count (ENG-5004).
 params:
   view:
     type: document

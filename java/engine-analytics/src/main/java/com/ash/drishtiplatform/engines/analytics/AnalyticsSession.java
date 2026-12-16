@@ -259,7 +259,7 @@ final class AnalyticsSession implements Session, Explaining {
         return switch (e.errorCode().name()) {
             case "PIVOT_TOO_MANY_CELLS" -> new EngineException(w.contains("holistic") ? "QRY-2002" : "QRY-2001", Kind.LIMIT, w);
             case "PIVOT_NOT_FOUND" -> new EngineException("QRY-4001", Kind.REFUSED, w);
-            case "FORBIDDEN", "PIVOT_MASKED" -> new EngineException("QRY-1006", Kind.NOT_PERMITTED, w);
+            case "FORBIDDEN", "PIVOT_MASKED" -> new EngineException("ENG-4003", Kind.NOT_PERMITTED, w);
             default -> new EngineException(codeOf(e, spec), Kind.REFUSED, w);
         };
     }
@@ -371,12 +371,12 @@ final class AnalyticsSession implements Session, Explaining {
     @SuppressWarnings("unchecked")
     public Explanation explain(Request request, Cell cell, Control control) throws EngineException {
         if (!"cells".equals(cell.output()) || !"NUMBER".equals(cell.column()) || cell.key().get("VALUE") == null) {
-            throw new EngineException("QRY-3002", Kind.REFUSED, "only NUMBER of cells is explained here");
+            throw new EngineException("ENG-3005", Kind.REFUSED, "only NUMBER of cells is explained here");
         }
         Map<String, Object> answer;
         try (Asked a = asked(request, view(request.params()), List.of("cells"))) {
             if (a.missing() != null) {
-                throw new EngineException("QRY-3002", Kind.REFUSED, a.missing().words());
+                throw new EngineException("ENG-3005", Kind.REFUSED, a.missing().words());
             }
             answer = query(a);
         }
@@ -384,7 +384,7 @@ final class AnalyticsSession implements Session, Explaining {
         Map<String, Object> found = cells.get(cell.key().get("ROW") + "|" + cell.key().get("COLUMN"));
         String label = cell.key().get("VALUE");
         if (found == null || !((Map<String, Object>) found.get("values")).containsKey(label)) {
-            throw new EngineException("QRY-3002", Kind.REFUSED, "the cell " + cell.key() + " is not in the answer");
+            throw new EngineException("ENG-3005", Kind.REFUSED, "the cell " + cell.key() + " is not in the answer");
         }
         Object value = ((Map<String, Object>) found.get("values")).get(label);
         Object members = found.get("members");
@@ -400,13 +400,13 @@ final class AnalyticsSession implements Session, Explaining {
         Map<String, Object> answer;
         try (Asked a = asked(request, view(request.params()), List.of("cells"))) {
             if (a.missing() != null) {
-                throw new EngineException("QRY-3003", Kind.REFUSED, a.missing().words());
+                throw new EngineException("ENG-3005", Kind.REFUSED, a.missing().words());
             }
             answer = query(a);
         }
         long cells = ((Map<String, Object>) answer.get("cells")).size();
         if (cells > settings.workbookRows()) {
-            throw new EngineException("QRY-3003", Kind.REFUSED, "the workbook would hold " + cells + " cells, more than the limit of " + settings.workbookRows()
+            throw new EngineException("ENG-5004", Kind.LIMIT, "the workbook would hold " + cells + " cells, more than the limit of " + settings.workbookRows()
                     + " (option workbook-rows)");
         }
         control.check();
