@@ -57,6 +57,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.SortedMap;
+import java.util.SortedSet;
 import java.util.TreeMap;
 
 /**
@@ -216,6 +217,11 @@ final class AnalyticsSession implements Session, Explaining {
         InputTable t = inputs.table(INPUT, view.source());
         if (!t.present()) {
             return new Asked(null, view, null, new Missing(INPUT + ":" + view.source(), null, snapshot, List.of(), outputs), null);
+        }
+        SortedSet<String> absent = ViewFields.of(view);
+        absent.removeAll(t.columns());
+        if (!absent.isEmpty()) {
+            return new Asked(null, view, null, new Missing(INPUT + ":" + view.source(), null, snapshot, List.copyOf(absent), outputs), null);
         }
         Filter f = request.visibility() == null ? null : request.visibility().rows().get(INPUT);
         Hold hold = new Hold(context.memory().reserve(TableRows.BASE_BYTES, "rows of " + view.source()), TableRows.BASE_BYTES);
