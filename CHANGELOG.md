@@ -1,6 +1,11 @@
 <!-- Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Drishti Engines. Proprietary: see LICENSE. -->
 # Changelog
 
+## Unreleased (i12)
+
+- **The analytics kit runs (P2).** The kit cases of the analytics engine live in `tck/cases/analytics/` and name the engine (`engine: analytics`); before, they said `query` and no run matched them. `AnalyticsKitIT` runs the kit on the engine class (the kit's class mode: the engine is host-resident) in `verify` and asserts the case count (95: the 76 formula-parity cases and 19 hand cases). The five hand cases of the retired engine-query are removed; hand cases cover the `rows` output, `QRY-1001`, `QRY-1005`, `QRY-2003` and `QRY-4001`. The corpus has one home, `src/test/resources/formula-parity/`. `TableRows` reads every column as text and decides a number column from the text, so it no longer depends on the host answering `Batch.numbers` for text columns. The run is red on the items of P2b (see the README, section Engines).
+- **Guard `KitCasesMatchDescriptorsTest`.** Every module with an engine descriptor has `tck/cases/<id>/`, every case file says `engine: <id>` and `suite: <id>/<file>`, and its `*KitIT` runs `KitRun` and asserts `.cases()`. The four other kit ITs assert their case counts.
+
 ## 0.4.0 (2026-12-15)
 
 - **A pack function's own `memory` is the limit of its call (M9 follow-up).** `worker.py` reads the call parameter `memory-bytes` (sent by the host from the function's `memory:`) and takes the lower of it and the pool's limit for that call, in fork mode (the parent's watch and `RLIMIT_AS` backstop) and in warm mode (a per-call watch, exit 86); it never raises the pool's limit. Tests: `test_resident_cap.py`.

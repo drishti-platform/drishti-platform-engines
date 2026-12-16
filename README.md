@@ -52,6 +52,7 @@ Each engine's kit cases carry answers recorded from the code it replaces, so par
   written with a port of `java.util.Random`); `tck/cases/analytics/pivot.yaml` holds the hand cases. The cases are files of this repository, edited by hand
   with the corpus (`corpus.yaml` and `answers.json`, one home: `java/engine-analytics/src/test/resources/formula-parity/`, read by the unit test and the framework recorder).
   The kit runs in this build on the engine class (`AnalyticsKitIT`: the engine is host-resident, so the kit's class mode); the unit test runs the same corpus.
+  **P2b (open, the kit run is red on these):** `sum_once`/`avg_once` over a field that varies within its parent (parity cases f40 and f42: the two paths answer differently); the Others member written with its internal sentinel instead of `(others)`; a missing column answered `QRY-1003` instead of `NOT_FOUND`; an unknown function and two values called the same answered `QRY-1003` instead of `QRY-1004` and `QRY-1005`; a cell that is not in the view listed instead of `QRY-4001`; the workbook bytes differing between two calls and the explanation's opaque figure step; no case for `QRY-1006`, `QRY-3002`, `QRY-3003`.
 * `indicators`: `tools/indicators_cases.py` writes cases from an independent Python oracle over nine series (no Drishti code to record).
 
 `tools/capacity_descriptor.py` writes the capacity descriptor from the planner file (every planner input is a parameter), so the two cannot drift.
