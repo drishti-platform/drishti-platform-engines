@@ -1,6 +1,12 @@
 <!-- Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Drishti Engines. Proprietary: see LICENSE. -->
 # Changelog
 
+## Unreleased (i12 PYTHON lane)
+
+- **The language-neutral worker shell (P5).** New library module `java/engines-worker`: `WorkerEngine` hosts an engine written in another language from its descriptor's `worker: <kind>:<module>:<Class>`, with `WorkerKinds` as the ONE table that names a language (a Rust worker later is one row there). The generic parts of the python binding (`PoolSettings`, the pool, `Scratch`, `Sdk`, `FrameFiles`, `Outputs`, `Folders`, `Json`, `PoolRequest`/`PoolResult`/`PoolException`) moved there unchanged in behaviour, in their old package, which the unchanged tests of the python engine freeze. `PythonBinding` is `WorkerEngine` plus the approved-code items; `engines-python` bundles the shell. `WorkerNeutralGuardTest` fails on a language name in any string literal outside `WorkerKinds`.
+- **Health of a worker engine.** An engine class may define `health() -> (state, reasons)` (default UP); the worker answers the `health` call kind with it (`contract.health_of`), and `WorkerEngine.probe()` keeps the verdict so `health()` stays free of I/O (DEGRADED with the worker's reasons).
+- **Options are optional for a worker engine:** a descriptor that declares none of the pool options runs on the shipped defaults; `column-types` lists `INPUT.COLUMN:type` for non-text input columns.
+
 ## 0.4.0 (2026-12-15)
 
 - **A pack function's own `memory` is the limit of its call (M9 follow-up).** `worker.py` reads the call parameter `memory-bytes` (sent by the host from the function's `memory:`) and takes the lower of it and the pool's limit for that call, in fork mode (the parent's watch and `RLIMIT_AS` backstop) and in warm mode (a per-call watch, exit 86); it never raises the pool's limit. Tests: `test_resident_cap.py`.

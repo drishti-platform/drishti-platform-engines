@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
  */
 class EnginesOnTheBaseTest {
 
-    private static final Pattern EXTENDS = Pattern.compile("class\\s+\\w+\\s+extends\\s+(EngineBase|PythonBinding)\\b");
+    private static final Pattern EXTENDS = Pattern.compile("class\\s+\\w+\\s+extends\\s+(EngineBase|PythonBinding|WorkerEngine)\\b");
     private static final Pattern REPLACED = Pattern.compile("LifecycleState\\s+lifecycle\\s*=|EngineMeter\\.unstarted\\(\\)|Health\\.of\\(");
     private static final Pattern OWN_HEALTH = Pattern.compile("public\\s+(Health|EngineStats)\\s+(health|stats)\\(");
 
@@ -40,6 +40,7 @@ class EnginesOnTheBaseTest {
         out.add(Repo.JAVA.resolve("engine-capacity/src/main/java/com/ash/drishtiplatform/engines/capacity/CapacityEngine.java"));
         out.add(Repo.JAVA.resolve("engine-genomics-workbench/src/main/java/com/ash/drishtiplatform/engines/genomics/GenomicsEngine.java"));
         out.add(Repo.JAVA.resolve("engine-indicators/src/main/java/com/ash/drishtiplatform/engines/indicators/IndicatorsEngine.java"));
+        out.add(Repo.JAVA.resolve("engines-worker/src/main/java/com/ash/drishtiplatform/engines/worker/WorkerEngine.java"));
         out.add(Repo.ROOT.resolve("python/engine/src/main/java/com/ash/drishtiplatform/engines/python/PythonBinding.java"));
         out.add(Repo.ROOT.resolve("python/engine/src/main/java/com/ash/drishtiplatform/engines/python/PythonEngine.java"));
         return out;

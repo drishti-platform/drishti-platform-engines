@@ -60,7 +60,9 @@ class NamesNoHostTest {
     void thePythonPoolNamesNoHostAndStartsNoProcess() {
         Pattern forbidden = Pattern.compile("com[./]ash[./]drishtiplatform[./]api[./]engine[./]host|ProcessBuilder|Runtime\\.getRuntime|\\bThread\\b|Executors|System\\.getProperty|System\\.getenv");
         List<String> out = new ArrayList<>();
-        for (Path p : Repo.files(Repo.ROOT.resolve("python/engine/src/main"), ".java")) {
+        List<Path> sources = new ArrayList<>(Repo.files(Repo.ROOT.resolve("python/engine/src/main"), ".java"));
+        sources.addAll(Repo.files(Repo.JAVA.resolve("engines-worker/src/main"), ".java"));       // the pool lives in the shell since i12
+        for (Path p : sources) {
             if (forbidden.matcher(Repo.read(p)).find()) {
                 out.add(Repo.rel(p));
             }

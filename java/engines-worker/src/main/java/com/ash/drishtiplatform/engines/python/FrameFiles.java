@@ -30,13 +30,13 @@ import java.util.List;
  * The host has already applied the viewer's row rules and masks (an open input is read as the caller), so what is written is exactly what
  * the person may see, and the file lives only as long as the request.
  */
-final class FrameFiles {
+public final class FrameFiles {
 
     /** One column to hand over: its name and Data Protocol type ({@code string}, {@code integer}, {@code number}, {@code boolean}, {@code decimal}, {@code date}, ...). */
-    record Col(String name, String type) {
+    public record Col(String name, String type) {
 
         /** {@code NAME:type} as the parameter {@code frame-types} lists it. */
-        static Col parse(String text) {
+        public static Col parse(String text) {
             int i = text.lastIndexOf(':');
             if (i <= 0 || i == text.length() - 1) {
                 throw new IllegalArgumentException("a frame column is written NAME:type, not '" + text + "'");
@@ -44,9 +44,9 @@ final class FrameFiles {
             return new Col(text.substring(0, i).strip(), text.substring(i + 1).strip());
         }
 
-        ColumnSchema schema() {
+        public ColumnSchema schema() {
             if (ColumnSchema.Carrier.of(type) == ColumnSchema.Carrier.LIST) {
-                throw new IllegalArgumentException("the column " + name + " is a list: list columns are not handed to Python code");
+                throw new IllegalArgumentException("the column " + name + " is a list: list columns are not handed to a worker");
             }
             return ColumnSchema.of(name, type, true);
         }
@@ -59,9 +59,9 @@ final class FrameFiles {
      * Writes {@code table}'s {@code columns} to {@code file}. Refuses (PYT-2010) when the table has more than {@code maxRows} rows, before
      * reading any when the host knows the count; a count that passes it while reading is the service's own refusal (ENG-7008).
      */
-    static TableFiles.Written write(TableFiles files, InputTable table, List<Col> columns, Path file, int maxRows, Control control) throws EngineException {
+    public static TableFiles.Written write(TableFiles files, InputTable table, List<Col> columns, Path file, int maxRows, Control control) throws EngineException {
         if (table.rows() > maxRows) {
-            throw new EngineException(Codes.FRAME_LIMIT, Kind.LIMIT, "the frame " + table.name() + " has " + table.rows() + " rows; the python engine takes at most "
+            throw new EngineException(Codes.FRAME_LIMIT, Kind.LIMIT, "the frame " + table.name() + " has " + table.rows() + " rows; the engine takes at most "
                     + maxRows + " (option max-input-rows): group or filter it first");
         }
         return files.write(table, columns.stream().map(Col::schema).toList(), file, maxRows, control);

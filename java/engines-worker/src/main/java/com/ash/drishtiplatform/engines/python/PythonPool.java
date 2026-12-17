@@ -21,6 +21,7 @@ import com.ash.drishtiplatform.api.engine.RequestClass;
 import com.ash.drishtiplatform.api.engine.Worker;
 import com.ash.drishtiplatform.api.engine.Workers;
 import com.ash.drishtiplatform.engines.python.PoolException.Code;
+import com.ash.drishtiplatform.engines.worker.WorkerKinds;
 import com.ash.drishtiplatform.api.engine.text.Canonical;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -61,13 +62,15 @@ public final class PythonPool implements AutoCloseable {
     private final String off;
     private final Clock clock;
     private final Path scratchRoot;
+    private final WorkerKinds kind;
     private final ReentrantLock lock = new ReentrantLock();
     private final Condition freed = lock.newCondition();
     private final Map<String, Integer> running = new HashMap<>();
     private volatile boolean closed;
     private volatile boolean suspended;
 
-    private PythonPool(Clock clock, String name, PoolSettings settings, Worker worker, String off, Path scratchRoot) {
+    private PythonPool(Clock clock, String name, PoolSettings settings, Worker worker, String off, Path scratchRoot, WorkerKinds kind) {
+        this.kind = kind;
         this.clock = clock;
         this.name = name;
         this.settings = settings;
@@ -87,25 +90,36 @@ public final class PythonPool implements AutoCloseable {
      */
     public static PythonPool open(Clock clock, String name, PoolSettings settings, Workers workers, Path scratchRoot, List<String> codePath)
             throws EngineException {
-        PoolSettings.Plan plan = settings.resolve(name, workers.offers());
+        return open(clock, name, settings, workers, scratchRoot, codePath, WorkerKinds.DEFAULT);
+    }
+
+    /** {@link #open(Clock, String, PoolSettings, Workers, Path, List)} for a worker of {@code kind}. */
+    public static PythonPool open(Clock clock, String name, PoolSettings settings, Workers workers, Path scratchRoot, List<String> codePath,
+            WorkerKinds kind) throws EngineException {
+        PoolSettings.Plan plan = settings.resolve(name, workers.offers(), kind);
         if (plan.isOff()) {
-            return new PythonPool(clock, name, settings, null, plan.off(), scratchRoot);
+            return new PythonPool(clock, name, settings, null, plan.off(), scratchRoot, kind);
         }
         try {
-            return new PythonPool(clock, name, settings, workers.start(settings.spec(name, plan, codePath)), null, scratchRoot);
+            return new PythonPool(clock, name, settings, workers.start(settings.spec(name, plan, codePath, kind)), null, scratchRoot, kind);
         } catch (EngineException e) {
             if ("ENG-5020".equals(e.code())) {
                 throw e;                                                  // a second set of the same name: loud, never an off pool
             }
-            return new PythonPool(clock, name, settings, null, "pool " + name + " is off on this node: " + e.getMessage(), scratchRoot);
+            return new PythonPool(clock, name, settings, null, "pool " + name + " is off on this node: " + e.getMessage(), scratchRoot, kind);
         } catch (IllegalArgumentException e) {
-            return new PythonPool(clock, name, settings, null, "pool " + name + " is off on this node: " + e.getMessage(), scratchRoot);
+            return new PythonPool(clock, name, settings, null, "pool " + name + " is off on this node: " + e.getMessage(), scratchRoot, kind);
         }
     }
 
     /** A pool that is off, for the sentence (the host could not offer it). */
     public static PythonPool off(String name, PoolSettings settings, String words, Path scratchRoot) {
-        return new PythonPool(null, name, settings, null, words, scratchRoot);
+        return new PythonPool(null, name, settings, null, words, scratchRoot, WorkerKinds.DEFAULT);
+    }
+
+    /** The kind's name in words, lower case, as the sentences say it. */
+    private String word() {
+        return kind.label().toLowerCase(java.util.Locale.ROOT);
     }
 
     public String name() {
@@ -139,10 +153,10 @@ public final class PythonPool implements AutoCloseable {
             throw new EngineException("ENG-7004", EngineException.Kind.UNAVAILABLE, off, Map.of("request", r.id()), null);
         }
         if (closed) {
-            throw new PoolException(Code.OFF, "the python pool " + name + " is not running").forRequest(r.id()).toEngine();
+            throw new PoolException(Code.OFF, "the " + word() + " pool " + name + " is not running").forRequest(r.id()).toEngine();
         }
         if (suspended) {
-            throw new PoolException(Code.UNAVAILABLE, "the python engine is suspended: it takes no new work until it is resumed").forRequest(r.id()).toEngine();
+            throw new PoolException(Code.UNAVAILABLE, "the " + word() + " engine is suspended: it takes no new work until it is resumed").forRequest(r.id()).toEngine();
         }
         if (!settings.engines().contains(r.engine())) {
             throw new PoolException(Code.REFUSED, "this pool has no engine " + r.engine() + " (engines: " + settings.engines() + ")").forRequest(r.id()).toEngine();
@@ -190,7 +204,7 @@ public final class PythonPool implements AutoCloseable {
                     throw new PoolException(Code.CANCELLED, "the request was cancelled before it ran", r.id(), null).toEngine();
                 }
                 if (clock.instant().isAfter(control.deadline())) {
-                    throw new PoolException(Code.BUSY, "the python pool " + name + " is running as many of this person's requests as it allows ("
+                    throw new PoolException(Code.BUSY, "the " + word() + " pool " + name + " is running as many of this person's requests as it allows ("
                             + settings.maxInflightPerUser() + "); ask again shortly", r.id(), null).toEngine();
                 }
                 try {
@@ -254,11 +268,11 @@ public final class PythonPool implements AutoCloseable {
     /** Words for the host's administrator: how many workers, how many busy, how many waiting. */
     public List<String> notes() {
         if (off != null) {
-            return List.of("python pool " + name + ": off: " + off);
+            return List.of(word() + " pool " + name + ": off: " + off);
         }
         Stats s = stats();
         Worker.Status st = status();
-        return List.of("python pool " + name + ": " + st.state() + ", " + s.workers() + " workers (" + s.busy() + " busy, " + s.idle() + " idle), "
+        return List.of(word() + " pool " + name + ": " + st.state() + ", " + s.workers() + " workers (" + s.busy() + " busy, " + s.idle() + " idle), "
                 + s.waiting() + " waiting, " + s.served() + " served, isolation " + settings.isolation() + ", mode " + settings.mode().name().toLowerCase()
                 + (st.words() == null || st.words().isBlank() ? "" : "; " + st.words()));
     }
@@ -329,7 +343,7 @@ public final class PythonPool implements AutoCloseable {
 
         @Override
         public void interim(com.ash.drishtiplatform.api.engine.Answer answer) {
-            // the python engine gives no interim answer
+            // no interim answer
         }
     }
 }

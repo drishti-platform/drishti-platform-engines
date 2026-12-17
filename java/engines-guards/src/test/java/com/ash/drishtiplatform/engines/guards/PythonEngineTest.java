@@ -60,7 +60,7 @@ class PythonEngineTest {
         assertTrue(text.contains("\nversion: " + version + "\n"), "rule V4: the descriptor's version is the pom's (" + version + ")");
         assertTrue(!text.contains("interpreter:"), "the interpreter is the host's: the engine has no option for it");
         assertTrue(text.contains("\n  pools:\n"), "the named pools are an option");
-        String settings = Repo.read(PYTHON.resolve("engine/src/main/java/com/ash/drishtiplatform/engines/python/PoolSettings.java"));
+        String settings = Repo.read(PYTHON.resolve("../java/engines-worker/src/main/java/com/ash/drishtiplatform/engines/python/PoolSettings.java"));
         assertTrue(!settings.contains("String interpreter") && !settings.contains("command()"), "no interpreter or command in the pool's settings: the host's one rule finds Python");
     }
 }

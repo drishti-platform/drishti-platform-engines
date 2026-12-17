@@ -153,6 +153,10 @@ class Worker:
             eng = self.engines.get(entry)
             if eng is None:
                 raise contract.ComputeError(f"this pool has no engine {entry}")
+            if req.kind == contract.HEALTH_KIND:             # the shell's own question: the engine's verdict, never one of its computations
+                state, reasons = contract.health_of(eng)
+                self.ch.result(call_id, _body({"rows": [], "tables": {}, "files": {}, "meta": {"state": state, "reasons": reasons}}))
+                return
             kinds = tuple(getattr(eng, "kinds", ()) or ())
             if kinds and req.kind not in kinds:
                 raise contract.ComputeError(f"the engine computes {', '.join(kinds)}, not '{req.kind}'")
