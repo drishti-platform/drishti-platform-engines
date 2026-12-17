@@ -1,0 +1,49 @@
+# Drishti Engines · first-party engines by contract.
+#
+# Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>.
+# All rights reserved.
+#
+# PROPRIETARY AND CONFIDENTIAL.
+#
+# This file is the confidential and proprietary property of Ashutosh Sinha.
+# Unauthorised copying, use, modification, distribution or disclosure of this
+# file, via any medium, is strictly prohibited except with the express prior
+# written permission of the copyright holder.
+#
+# See the LICENSE file in the root of this repository for the full terms.
+suite: tests-engine/shell
+engine: tests-engine
+since: "1.0"
+description: >-
+  The worker conformance. An engine written in another language, hosted by the worker shell, answers a request from the input tables the host hands
+  over as table files and gives its output as rows, and refuses in words. A worker of any kind must pass these cases: they ask for nothing but the wire.
+given:
+  snapshot: {}
+  inputs:
+    values:
+      rows:
+        - { K: a, X: 1.5 }
+        - { K: a, X: 2.5 }
+        - { K: b, X: 4.0 }
+cases:
+  - id: sum-and-count-by-key
+    source: "hand: a = 1.5 + 2.5 = 4 over 2 rows; b = 4 over 1 row"
+    reference: true
+    request: { outputs: [ total ], params: {}, visibility: all, seed: 0 }
+    expect:
+      status: complete
+      tables:
+        total:
+          columns: [ KEY, SUM, ROWS ]
+          rows:
+            - [ a, 4, 2 ]
+            - [ b, 4, 1 ]
+  - id: the-engines-refusal-reaches-the-person-in-its-words
+    source: "the worker contract: a ComputeError is a typed refusal in the author's words (PYT-4002 for a Python worker)"
+    request: { outputs: [ total ], params: { fail: true }, visibility: all, seed: 0 }
+    expect: { refused: PYT-4002 }
+  - id: no-values-table
+    source: "section 8.2: a table that is not there is an answer, naming it"
+    given: { inputs: { values: absent } }
+    request: { outputs: [ total ], params: {}, visibility: all, seed: 0 }
+    expect: { status: not-found, missing: [ { input: values, outputs: [ total ] } ] }

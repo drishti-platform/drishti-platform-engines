@@ -82,9 +82,18 @@ public class WorkerEngine extends EngineBase {
     private volatile Instant probedAt;
     private volatile List<String> verdict = List.of();
 
-    /** An engine whose descriptor names its worker ({@code worker: <kind>:<module>:<Class>}); a descriptor without one is refused in words. */
+    /**
+     * An engine whose descriptor names its worker ({@code worker: <kind>:<module>:<Class>}); a descriptor without one is refused in words. (The
+     * engine host pairs a descriptor with a registered class only when the descriptor has no {@code worker:}, so a JAR's descriptor leaves it out and its
+     * generated class names the worker: {@link #WorkerEngine(Descriptor, ClassLoader, String)}.)
+     */
     protected WorkerEngine(Descriptor descriptor, ClassLoader resources) {
         this(descriptor, resources, WorkerKinds.resolve(descriptor.worker()));
+    }
+
+    /** An engine whose generated class names its worker, {@code <kind>:<module>:<Class>}: the one place a module's engine says which class it runs. */
+    protected WorkerEngine(Descriptor descriptor, ClassLoader resources, String worker) {
+        this(descriptor, resources, WorkerKinds.resolve(worker));
     }
 
     /** An engine of {@code kind} serving {@code entry} ({@code module:Class}), for an engine whose descriptor does not say. */

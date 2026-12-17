@@ -26,9 +26,21 @@
   <description>WorkerEngine, WorkerKinds (the one table that names a language), the worker pools, sessions, scratch folders and table-file hand-over. A library, not an engine: an engine JAR bundles it. It speaks only wire-1 frames (a JSON header and table files); engine-api is provided by the host.</description>
   <properties>
     <automatic.module.name>com.ash.drishtiplatform.engines.worker</automatic.module.name>
+    <argLine>--add-opens=java.base/java.nio=ALL-UNNAMED</argLine>
   </properties>
   <dependencies>
     <dependency><groupId>com.ash.drishtiplatform.api.engine</groupId><artifactId>engine-host</artifactId><version>${engine.kit.version}</version><scope>test</scope></dependency>
     <dependency><groupId>com.ash.drishtiplatform.api.engine</groupId><artifactId>engine-tck</artifactId><scope>test</scope></dependency>
   </dependencies>
+  <build>
+    <testResources>
+      <testResource><directory>src/test/resources</directory></testResource>
+      <!-- the worker package, as an engine JAR carries it: the shell lays it under the engine's work folder -->
+      <testResource>
+        <directory>../../python/worker/src</directory>
+        <targetPath>engine-python-worker</targetPath>
+        <includes><include>drishti_engine_python/**/*.py</include><include>index.txt</include></includes>
+      </testResource>
+    </testResources>
+  </build>
 </project>
