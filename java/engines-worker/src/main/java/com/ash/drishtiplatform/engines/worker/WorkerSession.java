@@ -96,6 +96,7 @@ final class WorkerSession implements Session {
     private Answer compute(Request request, Control control) throws EngineException {
         List<Table> tables = new ArrayList<>();
         List<Missing> missing = new ArrayList<>();
+        List<String> notes = new ArrayList<>();
         for (String output : request.outputs()) {
             control.check();
             Descriptor.Output spec = descriptor.output(output);
@@ -105,7 +106,7 @@ final class WorkerSession implements Session {
             long id = SEQ.incrementAndGet();
             try (Scratch scratch = Scratch.create(pool.scratchRoot(), request.id() + "." + output + "." + id)) {
                 List<Missing> lacking = new ArrayList<>();
-                Map<String, String> files = hand(spec, output, scratch, lacking, control);
+                Map<String, String> files = hand(spec, output, scratch, lacking, notes, control);
                 if (!lacking.isEmpty()) {
                     missing.addAll(lacking);
                     continue;
@@ -119,7 +120,8 @@ final class WorkerSession implements Session {
                 tables.add(table(output, result, scratch, control));
             }
         }
-        return Answers.of(context, this, request, tables, missing);
+        Answer a = Answers.of(context, this, request, tables, missing);
+        return notes.isEmpty() ? a : Answers.withNotes(a, notes);
     }
 
     /** The output's table: a table file the worker wrote under {@code out/}, else the small rows it answered. */
@@ -142,7 +144,8 @@ final class WorkerSession implements Session {
     }
 
     /** Reads the tables the output reads (its needs, then the inputs it takes when given) as the caller and writes them as table files; an absent needed one is a missing input. */
-    private Map<String, String> hand(Descriptor.Output spec, String output, Scratch scratch, List<Missing> missing, Control control) throws EngineException {
+    private Map<String, String> hand(Descriptor.Output spec, String output, Scratch scratch, List<Missing> missing, List<String> notes, Control control)
+            throws EngineException {
         Map<String, String> files = new LinkedHashMap<>();
         List<String> names = new ArrayList<>(descriptor.needs(output));
         spec.optional().stream().filter(n -> !names.contains(n)).forEach(names::add);
@@ -155,6 +158,8 @@ final class WorkerSession implements Session {
             if (!table.present()) {
                 if (descriptor.needs(output).contains(name)) {
                     missing.add(new Missing(name, in.contract(), snapshot, List.of(), List.of(output)));
+                } else {
+                    notes.add("answered without " + name + ": " + output);                      // specification 8.2 rule 5
                 }
                 continue;
             }
