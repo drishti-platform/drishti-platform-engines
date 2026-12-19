@@ -92,8 +92,8 @@ inputs:
      hint: "Requests a second the server must answer at the peak."}
   - {name: "VarShare", group: "Users", label: "Share of VaR questions", default: 0.5, unit: "share", kind: "dec",
      hint: "Of those requests, the share that are VaR questions (the rest are trades, searches, pages)."}
-  - {name: "JavaVersion", group: "Machine", label: "Java version (21 or 25)", default: 21, unit: "21 or 25", kind: "int", choices: [21, 25],
-     hint: "The Java the server runs on; 25 adds compact object headers."}
+  - {name: "JavaVersion", group: "Machine", label: "Java version (25)", default: 25, unit: "25", kind: "int", choices: [25],
+     hint: "The Java the server runs on: 25, with compact object headers."}
   - {name: "LoadThreads", group: "Machine", label: "Load threads (drishti.var.load-threads)", default: 2, unit: "threads", kind: "int",
      hint: "Dates that may load from the lake at the same time."}
   - {name: "Collector", group: "Machine", label: "Garbage collector: auto, G1 or ZGC", default: "auto", unit: "text", kind: "text", choices: ["auto", "G1", "ZGC"],
@@ -363,8 +363,8 @@ results:
          expression: "HbRuns+HbNames+HbAggIndex+HbColumns+HbIds+HbCtot+HbPortfolios",
          why: "The sum of the terms above."}
       - {name: "JavaHeapFactor", label: "Java version factor", unit: "factor",
-         expression: "IF(JavaVersion>=25,Java25HeapFactor,1)",
-         why: "Compact object headers on Java 25 save a little (the heap is mostly arrays)."}
+         expression: "Java25HeapFactor",
+         why: "Compact object headers save a little (the heap is mostly arrays)."}
       - {name: "HeapBook", label: "One book, calibrated", unit: "MB",
          expression: "HbFormula*BookHeapCalibration*JavaHeapFactor",
          why: "The formula scaled to what the 1,000,000-position re-benchmark measured."}
@@ -624,8 +624,8 @@ jvm:
   - {name: "JvmXms", flag: "-Xms", source: "suggested", condition: "a server",
      expression: "\"-Xms\"&XmxGB&\"g\"",
      why: "The whole heap reserved and committed from the start: no growth pauses, and RSS is known from day one."}
-  - {name: "JvmGc", flag: "Collector", source: "documented", condition: "heap ≥ 16 GB: ZGC; Java 21 needs -XX:+ZGenerational",
-     expression: "IF(GcChoice=\"ZGC\",IF(JavaVersion>=25,\"-XX:+UseZGC\",\"-XX:+UseZGC -XX:+ZGenerational\"),\"-XX:+UseG1GC\")",
+  - {name: "JvmGc", flag: "Collector", source: "documented", condition: "heap ≥ 16 GB: ZGC",
+     expression: "IF(GcChoice=\"ZGC\",\"-XX:+UseZGC\",\"-XX:+UseG1GC\")",
      why: "ZGC pauses under a millisecond whatever the heap; G1 costs less on a small heap. Measured: ZGC doubled RSS at the same -Xmx and stalled allocations at 200,000 positions; choose G1 (Collector) when RAM is tight."}
   - {name: "JvmGcExtra", flag: "Collector tuning", source: "documented", condition: "ZGC: 0.8 × heap; G1: always",
      expression: "IF(GcChoice=\"ZGC\",\"-XX:SoftMaxHeapSize=\"&INT(XmxGB*1024*ZgcSoftMaxShare)&\"m\",\"-XX:G1PeriodicGCInterval=60000\")",
@@ -636,8 +636,8 @@ jvm:
   - {name: "JvmOops", flag: "-XX:ObjectAlignmentInBytes", source: "suggested", condition: "heap over 31 GB, up to 64 GB",
      expression: "IF(XmxGB>CompressedOopsMaxGB,IF(XmxGB<=AlignedOopsMaxGB,\"-XX:ObjectAlignmentInBytes=16\",\"\"),\"\")",
      why: "Keeps 4-byte references above 32 GB, at the cost of padding objects to 16 bytes; or stay at 31g."}
-  - {name: "JvmCompact", flag: "-XX:+UseCompactObjectHeaders", source: "documented", condition: "Java 25 only (21 refuses to start with it)",
-     expression: "IF(JavaVersion>=25,\"-XX:+UseCompactObjectHeaders\",\"\")",
+  - {name: "JvmCompact", flag: "-XX:+UseCompactObjectHeaders", source: "documented", condition: "always",
+     expression: "\"-XX:+UseCompactObjectHeaders\"",
      why: "Smaller object headers, a little less heap."}
   - {name: "JvmPreTouch", flag: "-XX:+AlwaysPreTouch", source: "documented", condition: "not set",
      expression: "\"\"",
@@ -645,7 +645,7 @@ jvm:
   - {name: "JvmDirect", flag: "-XX:MaxDirectMemorySize", source: "documented", condition: "always",
      expression: "\"-XX:MaxDirectMemorySize=\"&DirectMaxMB&\"m\"",
      why: "Caps direct buffers (the default cap is the heap's size)."}
-  - {name: "JvmTrim", flag: "-XX:TrimNativeHeapInterval", source: "documented", condition: "Java 21.0.1 and later",
+  - {name: "JvmTrim", flag: "-XX:TrimNativeHeapInterval", source: "documented", condition: "always",
      expression: "\"-XX:TrimNativeHeapInterval=60000\"",
      why: "Returns freed native memory to the system every minute."}
   - {name: "JvmNioCache", flag: "-Djdk.nio.maxCachedBufferSize", source: "documented", condition: "always",
@@ -672,9 +672,6 @@ jvm:
   - {name: "JvmGrace", flag: "-Ddrishti.open-dates.net-grace-seconds", source: "documented", condition: "always",
      expression: "\"-Ddrishti.open-dates.net-grace-seconds=\"&NetGraceSeconds",
      why: "The byte safety net never closes a date read in the last 120 s (closing it would reload it at once)."}
-  - {name: "JvmPinning", flag: "virtual-thread flags", source: "documented", condition: "not set",
-     expression: "\"\"",
-     why: "-Djdk.tracePinnedThreads=full is a diagnostic only; the scheduler's parallelism keeps its default (the cores)."}
   - {name: "JvmNative", flag: "--enable-native-access", source: "documented", condition: "not set with -jar",
      expression: "\"\"",
      why: "The server jar's manifest already grants native access; no --add-opens is needed."}
@@ -747,9 +744,9 @@ calibration:
 examples:
   - name: production
     inputs: {}
-    expected: {"HbFormula": 223.1, "HeapBook": 216.6, "HeapBase": 301.1, "HeapDates": 2382.7, "HeapIntraday": 1627.2, "HeapSteady": 5304.6, "HeapLoadTransient": 1367.4, "XmxGB": 10, "GcChoice": "G1", "SetOpenHeapMB": 4032, "AutoNetMB": 1024.0, "HotFileBookMB": 898.3, "PageCacheMB": 6699.2, "RamRecommendedGB": 24, "RamMinimumGB": 16, "DiskLakeVarGB": 105.8, "DiskIntradayLakeGB": 41.3, "DiskHotGB": 52.6, "DiskUsedGB": 375.4, "DiskRecommendedGB": 450, "DiskLocalRecommendedGB": 150, "CoresRecommended": 8, "FirstOpenSec": 5.5}
+    expected: {"HbFormula": 223.1, "HeapBook": 211.6, "HeapBase": 294.2, "HeapDates": 2327.9, "HeapIntraday": 1627.2, "HeapSteady": 5242.9, "HeapLoadTransient": 1367.4, "XmxGB": 10, "GcChoice": "G1", "SetOpenHeapMB": 3968, "AutoNetMB": 1024.0, "HotFileBookMB": 898.3, "PageCacheMB": 6699.2, "RamRecommendedGB": 24, "RamMinimumGB": 16, "DiskLakeVarGB": 105.8, "DiskIntradayLakeGB": 41.3, "DiskHotGB": 52.6, "DiskUsedGB": 375.4, "DiskRecommendedGB": 450, "DiskLocalRecommendedGB": 150, "CoresRecommended": 8, "FirstOpenSec": 5.5}
   - name: benchmark
     inputs: {"Positions": 1000000, "Trades": 1000000, "Portfolios": 15000, "BasketMembers": 2000000, "Nodes": 27024, "BooksCells": 130000, "IntradayBatches": 0, "UpdatesPerBatch": 0, "TradeRowsPerDay": 20000}
-    expected: {"HbFormula": 743.8, "HeapBook": 722.0, "HeapBase": 705.0, "HeapDates": 7942.4, "HeapIntraday": 0.0, "HeapSteady": 9240.4, "HeapLoadTransient": 3328.0, "XmxGB": 19, "GcChoice": "ZGC", "SetOpenHeapMB": 8000, "AutoNetMB": 4070.4, "HotFileBookMB": 2994.2, "PageCacheMB": 22330.8, "RamRecommendedGB": 48, "RamMinimumGB": 32, "DiskLakeVarGB": 352.8, "DiskIntradayLakeGB": 0.0, "DiskHotGB": 175.4, "DiskUsedGB": 603.6, "DiskRecommendedGB": 700, "DiskLocalRecommendedGB": 300, "CoresRecommended": 12, "FirstOpenSec": 18.5}
+    expected: {"HbFormula": 743.8, "HeapBook": 705.4, "HeapBase": 688.8, "HeapDates": 7759.7, "HeapIntraday": 0.0, "HeapSteady": 9041.6, "HeapLoadTransient": 3328.0, "XmxGB": 18, "GcChoice": "ZGC", "SetOpenHeapMB": 7808, "AutoNetMB": 3660.8, "HotFileBookMB": 2994.2, "PageCacheMB": 22330.8, "RamRecommendedGB": 48, "RamMinimumGB": 32, "DiskLakeVarGB": 352.8, "DiskIntradayLakeGB": 0.0, "DiskHotGB": 175.4, "DiskUsedGB": 602.6, "DiskRecommendedGB": 700, "DiskLocalRecommendedGB": 300, "CoresRecommended": 12, "FirstOpenSec": 18.5}
 
 calibrationExpected: {"CalHeapStart": 769.0, "CalHeapOne": 1491.0, "CalHeapTwo": 2213.0, "CalRssStart": 2875.0, "CalRssOne": 5156.1, "CalRssTwo": 6899.2, "CalLakeTwoGB": 2.8, "CalWarmHeap": 2336.3, "CalRssEnd": 11681.2, "CalReqPerSec": 183.3}

@@ -45,7 +45,7 @@ params:
   users: { type: int, default: 50, min: 0, label: "Concurrent users", unit: "users", help: "People (or programs) asking questions at the same moment at the busiest time." }
   peak-rps: { type: number, default: 100, min: 0, label: "Peak requests a second wanted", unit: "requests/s", help: "Requests a second the server must answer at the peak." }
   var-share: { type: number, default: 0.5, min: 0, label: "Share of VaR questions", unit: "share", help: "Of those requests, the share that are VaR questions (the rest are trades, searches, pages)." }
-  java-version: { type: int, default: 21, allowed: [21, 25], min: 0, label: "Java version (21 or 25)", unit: "21 or 25", help: "The Java the server runs on; 25 adds compact object headers." }
+  java-version: { type: int, default: 25, allowed: [25], min: 0, label: "Java version (25)", unit: "25", help: "The Java the server runs on: 25, with compact object headers." }
   load-threads: { type: int, default: 2, min: 0, label: "Load threads (drishti.var.load-threads)", unit: "threads", help: "Dates that may load from the lake at the same time." }
   collector: { type: text, default: "auto", allowed: ["auto", "G1", "ZGC"], label: "Garbage collector: auto, G1 or ZGC", unit: "text", help: "auto follows the documented rule: generational ZGC from 16 GB of heap, G1 below." }
   data-folder: { type: text, default: "/opt/drishti/data", label: "Data folder", unit: "path", help: "Where Drishti keeps everything it writes (dumps, logs and temporary files go under it)." }

@@ -8,7 +8,7 @@ summary: >-
   id a licence grants) and its kit cases, and each rides on the engine API's `EngineBase`.
 status: all five engines are built and pass their unit tests and the whole kit (laws, recorded cases, explanations, workbooks, gates); python is in the Java reactor under the guards
 coordinates: {groupId: com.ash.drishtiplatform.engines, artifacts: [engine-capacity, engine-genomics-workbench, engine-indicators, engine-analytics, engines-python]}
-java: 21
+java: 25
 modules: [engine-capacity, engine-genomics-workbench, engine-indicators, engine-analytics, python (engine, pool), engines-guards]
 depends-on: [engine-api (provided by the host), pyarrow (the python engine's worker interpreter; checked, never installed), tools-xlsx (provided: the workbook writer), engine-tck and engine-cli (test: the kit)]
 commands: {build: "cd java && ./mvnw clean verify", kit: "java -jar engine-tck-<v>-cli.jar tck run --engine <jar> --cases <dir> --out <dir>"}
@@ -59,7 +59,7 @@ Each engine's kit cases carry answers recorded from the code it replaces, so par
 
 ## Build and run in the IDE
 
-JDK 21. Build the engine API first (`drishti-api`: `engine-api`, the host and the kit) so `engine-api`, `engine-tck` and `engine-cli` are in the local repository, then
+JDK 25. Build the engine API first (`drishti-api`: `engine-api`, the host and the kit) so `engine-api`, `engine-tck` and `engine-cli` are in the local repository, then
 `cd java && ./mvnw clean verify`. The python engine's worker needs **pyarrow** in its interpreter (`DRISHTI_PYTHON` names the one the integration tests use): this build only checks for it; if it is missing, install it yourself, e.g. `<python> -m pip install pyarrow`. IntelliJ IDEA launchers are in `run-configs/` (`Engines: build all`, `Engines: test`, `Engines: check guards`, `Engines: install release (tag only)`; open the repository root and link `java/pom.xml`, JDK 21), VS Code tasks of the same names in `drishti-platform-engines.code-workspace`. For the Python worker (`python/worker`) open the repository root in PyCharm, mark `python/worker/src` as sources and `python/worker/tests` as tests, and use the interpreter you installed pyarrow into; the worker's tests need `DRISHTI_ENGINE_HOST_JAR` or `DRISHTI_WORKER_LIB` ([python/README.md](python/README.md)).
 
 ## Binding the two small engines

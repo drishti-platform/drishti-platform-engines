@@ -2,13 +2,13 @@
 // Drishti Engines. Proprietary: see LICENSE.
 //
 // Engines in VS Code: File, Open Workspace from File. The tasks carry the SAME names as the JetBrains run configurations in run-configs/.
-// JDK 21: change the Java path below (Windows: C:\\jdk-21).
+// JDK 25: change the Java path below (Windows: C:\\jdk-25).
 {
   "folders": [{"name": "engines", "path": "."}],
   "extensions": {"recommendations": ["vscjava.vscode-java-pack", "redhat.vscode-xml"]},
   "settings": {
-    "java.configuration.runtimes": [{"name": "JavaSE-21", "path": "/usr/lib/jvm/java-21-openjdk-amd64", "default": true}],
-    "java.jdt.ls.java.home": "/usr/lib/jvm/java-21-openjdk-amd64",
+    "java.configuration.runtimes": [{"name": "JavaSE-25", "path": "/usr/lib/jvm/java-25-openjdk-amd64", "default": true}],
+    "java.jdt.ls.java.home": "/usr/lib/jvm/java-25-openjdk-amd64",
     "java.import.maven.enabled": true,
     "java.configuration.updateBuildConfiguration": "automatic"
   },
