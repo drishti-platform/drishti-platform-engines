@@ -14,7 +14,7 @@
     <module>engine</module>
   </modules>
   <properties>
-    <maven.compiler.release>21</maven.compiler.release>
+    <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <engine.version>0.11.0</engine.version>
     <drishti.tools.version>1.2.0</drishti.tools.version>
@@ -22,7 +22,7 @@
   <build>
     <pluginManagement>
       <plugins>
-        <plugin><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version></plugin>
+        <plugin><artifactId>maven-compiler-plugin</artifactId><version>3.14.1</version></plugin>
         <plugin><artifactId>maven-surefire-plugin</artifactId><version>3.5.2</version></plugin>
         <plugin><artifactId>maven-failsafe-plugin</artifactId><version>3.5.2</version></plugin>
         <plugin><artifactId>maven-jar-plugin</artifactId><version>3.4.2</version></plugin>
