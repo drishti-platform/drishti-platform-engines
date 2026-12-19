@@ -48,9 +48,9 @@
     <!-- Drishti Math (the framework provides it, M4 ruling): the EXACT version the framework pins (its drishti.math.version) -->
     <drishti.math.version>0.2.0</drishti.math.version>
     <duckdb.version>1.5.6.0</duckdb.version>
-    <jackson.version>2.21.4</jackson.version>
-    <slf4j.version>2.0.17</slf4j.version>
-    <logback.version>1.5.34</logback.version>
+    <jackson.version>2.23.1</jackson.version>
+    <slf4j.version>2.0.20</slf4j.version>
+    <logback.version>1.6.10</logback.version>
     <junit.version>5.12.2</junit.version>
     <assertj.version>3.27.7</assertj.version>
     <engine.test.forks>2</engine.test.forks>
