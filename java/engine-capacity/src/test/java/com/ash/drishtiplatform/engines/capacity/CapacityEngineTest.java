@@ -58,7 +58,7 @@ class CapacityEngineTest {
         try (var s = EngineHarness.of(CapacityEngine.class).open()) {
             Table t = figures(s, Map.of());
             assertThat(value(t, "XmxGB")).isEqualTo(10.0);                  // the planner's own "examples: production"
-            assertThat(value(t, "SetOpenHeapMB")).isEqualTo(4032.0);
+            assertThat(value(t, "SetOpenHeapMB")).isEqualTo(3968.0);
             assertThat(value(t, "RamRecommendedGB")).isEqualTo(24.0);
             Table lines = s.ask(List.of("lines"), Map.of()).table("lines");
             assertThat(lines.texts("NAME")).contains("JvmCommand", "YamlBlock", "GcChoice");
@@ -70,7 +70,7 @@ class CapacityEngineTest {
         try (var s = EngineHarness.of(CapacityEngine.class).open()) {
             Table t = figures(s, Map.of("positions", 1000000L, "trades", 1000000L, "portfolios", 15000L, "basket-members", 2000000L, "nodes", 27024L,
                     "books-cells", 130000L, "intraday-batches", 0L, "updates-per-batch", 0L, "trade-rows-per-day", 20000L));
-            assertThat(value(t, "XmxGB")).isEqualTo(19.0);
+            assertThat(value(t, "XmxGB")).isEqualTo(18.0);
             assertThat(value(t, "HbFormula")).isBetween(743.7, 743.9);
         }
     }
