@@ -29,13 +29,13 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 /** Folder helpers: read-only trees (the extracted worker package), removing a tree, and a folder only the host's user can open. */
-final class Folders {
+public final class Folders {
 
     private Folders() {
     }
 
     /** Removes write permission from every file and folder of the tree. */
-    static void readOnly(Path root) throws IOException {
+    public static void readOnly(Path root) throws IOException {
         walk(root, false);
     }
 
@@ -59,7 +59,7 @@ final class Folders {
     }
 
     /** Removes a tree, making it writable first; quiet when it is not there. */
-    static void delete(Path root) throws IOException {
+    public static void delete(Path root) throws IOException {
         if (root == null || !Files.exists(root, LinkOption.NOFOLLOW_LINKS)) {
             return;
         }
@@ -80,7 +80,7 @@ final class Folders {
     }
 
     /** Creates the folder (and its parents) and, on POSIX, restricts it to the owner (rwx------). */
-    static Path privateFolder(Path dir) throws IOException {
+    public static Path privateFolder(Path dir) throws IOException {
         Files.createDirectories(dir);
         try {
             Set<PosixFilePermission> owner = PosixFilePermissions.fromString("rwx------");

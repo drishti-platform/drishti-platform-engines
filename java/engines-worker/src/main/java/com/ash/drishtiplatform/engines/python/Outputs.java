@@ -24,13 +24,13 @@ import java.util.List;
 import java.util.Map;
 
 /** Rows of JSON values (what a worker answers) to the engine's tables, by the descriptor's own schemas: one place, so no output is shaped twice. */
-final class Outputs {
+public final class Outputs {
 
     private Outputs() {
     }
 
     /** The table of {@code output} holding {@code rows}; IllegalArgumentException (in words) when a row does not fit the schema. */
-    static Table table(Descriptor d, String output, List<Map<String, Object>> rows) {
+    public static Table table(Descriptor d, String output, List<Map<String, Object>> rows) {
         TableSchema schema = d.schema(output);
         Tables.Builder b = Tables.of(schema);
         for (Map<String, Object> row : rows) {

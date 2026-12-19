@@ -31,7 +31,7 @@ import java.util.Map;
  */
 public final class Scratch implements AutoCloseable {
 
-    private static final System.Logger LOG = System.getLogger("engine.python.scratch");
+    private static final System.Logger LOG = System.getLogger("engine.worker.scratch");
 
     private final Path dir;
 
@@ -115,7 +115,7 @@ public final class Scratch implements AutoCloseable {
     }
 
     /** Removes every request folder under the root (at start: nothing is running yet). Returns how many were removed. */
-    static int sweep(Path root) {
+    public static int sweep(Path root) {
         if (!Files.isDirectory(root)) {
             return 0;
         }

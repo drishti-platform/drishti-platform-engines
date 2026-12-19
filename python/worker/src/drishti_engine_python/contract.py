@@ -234,11 +234,34 @@ class Result:
     files: list = field(default_factory=list)
 
 
+HEALTH_KIND = "health"
+"""The call kind the host's shell asks to learn an engine's own verdict (see :meth:`Engine.health`); never a computation, so not in ``kinds``."""
+
+
+def health_of(engine: Any) -> tuple[str, list]:
+    """``(state, reasons)`` of ``engine``: its :meth:`Engine.health` when it has one, else UP. A health that raises is DOWN with the words."""
+    fn = getattr(engine, "health", None)
+    if fn is None:
+        return "UP", []
+    try:
+        state, reasons = fn()
+    except Exception as e:  # noqa: BLE001 - a health check never takes a request down
+        return "DOWN", [f"health() failed: {type(e).__name__}"]
+    state = str(state).upper()
+    if state not in ("UP", "DEGRADED", "DOWN"):
+        return "DOWN", [f"health() answered '{state}', not UP, DEGRADED or DOWN"]
+    return state, [str(r) for r in (reasons or [])]
+
+
 class Engine:
     """The base class of an engine. Subclasses set ``kinds`` and implement :meth:`compute`."""
 
     kinds: tuple = ()
     version: str = "0"
+
+    def health(self) -> tuple:
+        """``(state, reasons)``: ``UP``, ``DEGRADED`` or ``DOWN`` with the reasons in words. Optional; the default is UP. Cheap: no network."""
+        return "UP", []
 
     def compute(self, req: Request, inputs: Inputs, progress: Progress) -> Result:  # pragma: no cover - the contract
         """Computes ``req.kind`` for ``req`` from ``inputs``, reporting through ``progress``; raise :class:`ComputeError` to refuse in words."""

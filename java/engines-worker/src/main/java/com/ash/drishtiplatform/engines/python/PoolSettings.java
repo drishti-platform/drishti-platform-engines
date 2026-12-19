@@ -18,6 +18,7 @@ package com.ash.drishtiplatform.engines.python;
 import com.ash.drishtiplatform.api.engine.Options;
 import com.ash.drishtiplatform.api.engine.WorkerSpec;
 import com.ash.drishtiplatform.api.engine.Workers;
+import com.ash.drishtiplatform.engines.worker.WorkerKinds;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -60,8 +61,8 @@ public record PoolSettings(int workersMin, int workersMax, long memoryBytes, int
         AUTO, FORK, WARM
     }
 
-    /** The module:Class of the python engine's own worker engine. */
-    public static final String PYTHON_ENGINE = "drishti_engine_python.engine:PythonEngine";
+    /** The module:Class of the default kind's own worker engine (the table's {@link WorkerKinds#defaultEntry()}). */
+    public static final String PYTHON_ENGINE = WorkerKinds.DEFAULT.defaultEntry();
 
     /** The keys of a pool's entry in the {@code pools} document; any other key is refused in words. */
     static final Set<String> POOL_KEYS = Set.of("workers", "workers-min", "workers-max", "memory-mb", "cpu-seconds", "recycle-after", "batch-share", "idle-stop-seconds", "mode",
@@ -104,8 +105,38 @@ public record PoolSettings(int workersMin, int workersMax, long memoryBytes, int
                 List.of("numpy", "pandas", "pyarrow", "scipy", "polars"), List.of());
     }
 
+    /** The shipped defaults as the option document an engine reads them from: an engine that declares none of the pool options runs on these. */
+    public static Map<String, Object> optionDefaults() {
+        PoolSettings d = defaults();
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("workers-min", (long) d.workersMin);
+        m.put("workers-max", (long) d.workersMax);
+        m.put("memory-mb", d.memoryBytes >> 20);
+        m.put("cpu-seconds", (long) d.cpuSeconds);
+        m.put("recycle-after", (long) d.recycleAfter);
+        m.put("batch-share", d.batchShare);
+        m.put("idle-stop-seconds", d.idleStop.toSeconds());
+        m.put("mode", d.mode.name().toLowerCase(Locale.ROOT));
+        m.put("isolation", d.isolation);
+        m.put("timeout-seconds", d.timeout.toSeconds());
+        m.put("timeout-batch-seconds", d.timeoutBatch.toSeconds());
+        m.put("start-timeout-seconds", d.startTimeout.toSeconds());
+        m.put("max-inflight-per-user", (long) d.maxInflightPerUser);
+        m.put("max-result-mb", d.maxResultBytes >> 20);
+        m.put("max-input-rows", (long) d.maxInputRows);
+        m.put("max-rows", (long) d.maxRows);
+        m.put("max-groups", (long) d.maxGroups);
+        m.put("packages", d.packages);
+        return m;
+    }
+
     /** The unnamed pool's settings from the descriptor's options (defaults already filled by the host). */
     public static PoolSettings of(Options o) {
+        return of(o, List.of());
+    }
+
+    /** The unnamed pool's settings, serving {@code engines} ({@code module:Class} each; empty: the default kind's own). */
+    public static PoolSettings of(Options o, List<String> engines) {
         List<String> packages = o.all().get("packages") instanceof List<?> l ? l.stream().map(String::valueOf).toList() : List.of();
         return new PoolSettings((int) o.integer("workers-min"), (int) o.integer("workers-max"), o.integer("memory-mb") << 20,
                 (int) o.integer("cpu-seconds"), (int) o.integer("recycle-after"), o.number("batch-share"),
@@ -113,7 +144,7 @@ public record PoolSettings(int workersMin, int workersMax, long memoryBytes, int
                 Duration.ofSeconds(o.integer("timeout-seconds")), Duration.ofSeconds(o.integer("timeout-batch-seconds")),
                 Duration.ofSeconds(o.integer("start-timeout-seconds")), (int) o.integer("max-inflight-per-user"),
                 o.integer("max-result-mb") << 20, (int) o.integer("max-input-rows"), (int) o.integer("max-rows"), (int) o.integer("max-groups"), packages,
-                List.of());
+                engines);
     }
 
     /**
@@ -122,6 +153,11 @@ public record PoolSettings(int workersMin, int workersMax, long memoryBytes, int
      * never replaced by a default.
      */
     public static Map<String, PoolSettings> pools(Object document, PoolSettings base) {
+        return pools(document, base, WorkerKinds.DEFAULT);
+    }
+
+    /** The named pools of a worker of {@code kind}: the pool the kind names as its strict one is strict unless its entry says otherwise. */
+    public static Map<String, PoolSettings> pools(Object document, PoolSettings base, WorkerKinds kind) {
         Map<String, PoolSettings> out = new LinkedHashMap<>();
         if (document == null) {
             return out;
@@ -155,12 +191,12 @@ public record PoolSettings(int workersMin, int workersMax, long memoryBytes, int
             if (!(e.getValue() instanceof Map<?, ?> m)) {
                 throw new IllegalArgumentException("pool " + name + " is a map of settings");
             }
-            out.put(name, entry(name, m, base));
+            out.put(name, entry(name, m, base, kind));
         }
         return out;
     }
 
-    private static PoolSettings entry(String name, Map<?, ?> m, PoolSettings b) {
+    private static PoolSettings entry(String name, Map<?, ?> m, PoolSettings b, WorkerKinds kind) {
         for (Object k : m.keySet()) {
             if (!POOL_KEYS.contains(String.valueOf(k))) {
                 throw new IllegalArgumentException("pool " + name + ": '" + k + "' is not a pool setting (known: " + new java.util.TreeSet<>(POOL_KEYS) + ")");
@@ -187,7 +223,7 @@ public record PoolSettings(int workersMin, int workersMax, long memoryBytes, int
                     m.containsKey("batch-share") ? number(m.get("batch-share")).doubleValue() : b.batchShare(),
                     m.containsKey("idle-stop-seconds") ? Duration.ofSeconds(number(m.get("idle-stop-seconds")).longValue()) : b.idleStop(),
                     m.containsKey("mode") ? mode(m.get("mode")) : b.mode(),
-                    m.containsKey("isolation") ? String.valueOf(m.get("isolation")) : "python".equals(name) ? "strict" : b.isolation(),
+                    m.containsKey("isolation") ? String.valueOf(m.get("isolation")) : name.equals(kind.strictPool()) ? "strict" : b.isolation(),
                     m.containsKey("timeout-seconds") ? Duration.ofSeconds(number(m.get("timeout-seconds")).longValue()) : b.timeout(),
                     m.containsKey("timeout-batch-seconds") ? Duration.ofSeconds(number(m.get("timeout-batch-seconds")).longValue()) : b.timeoutBatch(),
                     m.containsKey("start-timeout-seconds") ? Duration.ofSeconds(number(m.get("start-timeout-seconds")).longValue()) : b.startTimeout(),
@@ -197,7 +233,7 @@ public record PoolSettings(int workersMin, int workersMax, long memoryBytes, int
                     m.containsKey("max-rows") ? number(m.get("max-rows")).intValue() : b.maxRows(),
                     m.containsKey("max-groups") ? number(m.get("max-groups")).intValue() : b.maxGroups(),
                     m.containsKey("packages") ? texts(m.get("packages")) : b.packages(),
-                    m.containsKey("engines") ? texts(m.get("engines")) : List.of());
+                    m.containsKey("engines") ? texts(m.get("engines")) : b.engines());
         } catch (IllegalArgumentException | ClassCastException e) {
             throw new IllegalArgumentException("pool " + name + ": " + e.getMessage());
         }
@@ -226,7 +262,7 @@ public record PoolSettings(int workersMin, int workersMax, long memoryBytes, int
     }
 
     /** The same settings, strict: the implicit pool of the code people write (the unnamed pool's sizes, never its weaker isolation). */
-    static PoolSettings strictCopy(PoolSettings b) {
+    public static PoolSettings strictCopy(PoolSettings b) {
         return new PoolSettings(b.workersMin, b.workersMax, b.memoryBytes, b.cpuSeconds, b.recycleAfter, b.batchShare, b.idleStop, b.mode, "strict",
                 b.timeout, b.timeoutBatch, b.startTimeout, b.maxInflightPerUser, b.maxResultBytes, b.maxInputRows, b.maxRows, b.maxGroups, b.packages,
                 b.engines);
@@ -253,9 +289,13 @@ public record PoolSettings(int workersMin, int workersMax, long memoryBytes, int
      * offered, and a host with no Python at all are each a plan that is off, with the sentence for the person who runs the node.
      */
     public Plan resolve(String name, Set<String> offers) {
-        if (!offers.contains(Workers.PYTHON)) {
-            return new Plan(null, isolation, "pool " + name + " is off on this node: the host found no Python interpreter it accepts "
-                    + "(set the host's Python interpreter to a Python 3.10 or later)");
+        return resolve(name, offers, WorkerKinds.DEFAULT);
+    }
+
+    /** {@link #resolve(String, Set)} for a worker of {@code kind}. */
+    public Plan resolve(String name, Set<String> offers, WorkerKinds kind) {
+        if (!offers.contains(kind.offer())) {
+            return new Plan(null, isolation, "pool " + name + " is off on this node: " + kind.interpreterWords());
         }
         String m = switch (mode) {
             case FORK -> Workers.FORK;
@@ -280,12 +320,12 @@ public record PoolSettings(int workersMin, int workersMax, long memoryBytes, int
      * (1), unless the pool says otherwise: the code people write runs under an audit hook that cannot be taken off and is for one request's
      * scratch folder, so the supervisor retires the process (the wire has no way for a worker to say so); other warm workers get 50.
      */
-    int recycle(String resolvedMode) {
+    int recycle(String resolvedMode, WorkerKinds kind) {
         if (recycleAfter > 0) {
             return recycleAfter;
         }
         if (Workers.WARM.equals(resolvedMode)) {
-            return engines.contains(PYTHON_ENGINE) ? 1 : 50;
+            return engines.contains(kind.defaultEntry()) ? kind.warmRecycleDefault() : 50;
         }
         return 200;
     }
@@ -298,8 +338,13 @@ public record PoolSettings(int workersMin, int workersMax, long memoryBytes, int
      * @param codePath the worker package (and any folder of worker engines), relative to the engine's work folder
      */
     WorkerSpec spec(String name, Plan plan, List<String> codePath) {
-        return new WorkerSpec(name, WorkerSpec.Kind.PYTHON, "drishti_engine_python.worker", List.of("--engines", String.join(",", engines)), codePath,
-                workersMin, workersMax, plan.mode(), plan.isolation(), memoryBytes, cpuSeconds, recycle(plan.mode()), idleStop, startTimeout,
+        return spec(name, plan, codePath, WorkerKinds.DEFAULT);
+    }
+
+    /** {@link #spec(String, Plan, List)} for a worker of {@code kind}. */
+    public WorkerSpec spec(String name, Plan plan, List<String> codePath, WorkerKinds kind) {
+        return new WorkerSpec(name, kind.spec(), kind.module(), List.of("--engines", String.join(",", engines)), codePath,
+                workersMin, workersMax, plan.mode(), plan.isolation(), memoryBytes, cpuSeconds, recycle(plan.mode(), kind), idleStop, startTimeout,
                 batchShare > 0 ? batchShare : 1.0 / workersMax);
     }
 }
