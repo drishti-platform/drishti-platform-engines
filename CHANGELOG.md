@@ -3,6 +3,7 @@
 
 ## Unreleased (i12)
 
+- **DuckDB lambdas (i12)**: the engine SQL writes lambdas as `lambda x: expr` (DuckDB 1.5.6 accepts both; the arrow form is refused by DuckDB 2). Results unchanged.
 - **Java 25 (i12).** The build level, the enforcer rule and the compiler plugin move to Java 25 (`[25,26)`, plugin 3.14.1); Java 21 is retired. **Capacity engine behaviour change:** the `java-version` input (`JavaVersion`) accepts 25 only (default 25, so the compact-object-header heap factor now applies by default), the `JvmGc` row no longer has the Java 21 `-XX:+ZGenerational` branch, `JvmCompact` is always proposed, and the `JvmPinning` row (`-Djdk.tracePinnedThreads`, always empty) is removed.
 
 - **The analytics kit runs (P2).** The kit cases of the analytics engine live in `tck/cases/analytics/` and name the engine (`engine: analytics`); before, they said `query` and no run matched them. `AnalyticsKitIT` runs the kit on the engine class (the kit's class mode: the engine is host-resident) in `verify` and asserts the case count (99: the 76 formula-parity cases and 23 hand cases). The five hand cases of the retired engine-query are removed; hand cases cover the `rows` output, `QRY-1001`, `QRY-1005`, `QRY-2003` and `QRY-4001`. The corpus has one home, `src/test/resources/formula-parity/`. `TableRows` reads every column as text and decides a number column from the text, so it no longer depends on the host answering `Batch.numbers` for text columns.

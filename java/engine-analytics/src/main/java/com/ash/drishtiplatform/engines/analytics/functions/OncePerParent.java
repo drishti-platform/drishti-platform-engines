@@ -250,7 +250,7 @@ public final class OncePerParent implements SqlAggFunction<Object>, StateNote {
         String p = "CAST(" + in.get(1) + " AS VARCHAR)";
         String pairs = "list_distinct(list(struct_pack(p := " + p + ", v := " + x + ")) FILTER (WHERE " + x + " IS NOT NULL AND " + p
                 + " IS NOT NULL))";
-        String sum = "list_sum(list_transform(" + pairs + ", e -> e.v))";
+        String sum = "list_sum(list_transform(" + pairs + ", lambda e: e.v))";
         String count = "count(DISTINCT CASE WHEN " + x + " IS NOT NULL THEN " + p + " END)";
         return switch (name) {
             case "count_once" -> List.of(count);
