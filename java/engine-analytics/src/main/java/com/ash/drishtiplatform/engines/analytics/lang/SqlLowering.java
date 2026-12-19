@@ -326,7 +326,7 @@ public final class SqlLowering {
         String list = "[" + String.join(", ", hs) + "]";
         String a = date(from);
         String b = date(to);
-        return "CAST(" + days + " - len(list_filter(" + list + ", h -> h > " + a + " AND h <= " + b + ")) + len(list_filter(" + list + ", h -> h > "
+        return "CAST(" + days + " - len(list_filter(" + list + ", lambda h: h > " + a + " AND h <= " + b + ")) + len(list_filter(" + list + ", lambda h: h > "
                 + b + " AND h <= " + a + ")) AS BIGINT)";
     }
 
