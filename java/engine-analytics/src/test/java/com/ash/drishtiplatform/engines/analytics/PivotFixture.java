@@ -60,16 +60,21 @@ final class PivotFixture implements AutoCloseable {
         List<DuckDbExecutor.Column> cols = List.of(new DuckDbExecutor.Column("REGION", "text"), new DuckDbExecutor.Column("DESK", "text"),
                 new DuckDbExecutor.Column("CCY", "text"), new DuckDbExecutor.Column("TRADE_DATE", "text"),
                 new DuckDbExecutor.Column("NOTIONAL", "number"), new DuckDbExecutor.Column("PNL", "number"),
-                new DuckDbExecutor.Column("CPTY", "text"), new DuckDbExecutor.Column("SALARY", "number"), new DuckDbExecutor.Column("RATE_PCT", "number"));
+                new DuckDbExecutor.Column("CPTY", "text"), new DuckDbExecutor.Column("SALARY", "number"), new DuckDbExecutor.Column("RATE_PCT", "number"),
+                new DuckDbExecutor.Column("CPTY_LIMIT", "number"));
         exec.stage("trades", cols, sink -> {
             Random r = new Random(42);
             for (int i = 0; i < rows; i++) {
                 String region = REGIONS[r.nextInt(REGIONS.length)];
                 String desk = region.equals("APAC") && r.nextBoolean() ? "FX" : DESKS[r.nextInt(DESKS.length)];
-                sink.row(new Object[] {region, desk, CCYS[r.nextInt(CCYS.length)], "2026-" + String.format("%02d", 1 + r.nextInt(10)) + "-"
+                Object[] it = new Object[] {region, desk, CCYS[r.nextInt(CCYS.length)], "2026-" + String.format("%02d", 1 + r.nextInt(10)) + "-"
                         + String.format("%02d", 1 + r.nextInt(28)), Math.round(r.nextDouble() * 1e7) / 100.0, i % 97 == 0 ? null
                                 : Math.round((r.nextGaussian() * 5e4) * 100) / 100.0, "CP-" + r.nextInt(150), 1000.0 + r.nextInt(500),
-                        Math.round(r.nextDouble() * 500) / 100.0});
+                        Math.round(r.nextDouble() * 500) / 100.0};
+                // the counterparty's own limit: derived from CPTY, with no draw of its own, so every other value of every row stays what it was
+                Object[] row = java.util.Arrays.copyOf(it, 10);
+                row[9] = 1000.0 + (Integer.parseInt(((String) row[6]).substring(3)) * 37) % 500;
+                sink.row(row);
             }
             return rows;
         });
@@ -111,6 +116,7 @@ final class PivotFixture implements AutoCloseable {
                         if (!limited) {
                             f.add(new PivotProvider.Field("SALARY", "number", "salary", ""));
                         }
+                        f.add(new PivotProvider.Field("CPTY_LIMIT", "number", "counterparty limit", ""));
                         return f;
                     }
 
@@ -152,7 +158,7 @@ final class PivotFixture implements AutoCloseable {
                     @Override
                     public Relation relation(DuckDbExecutor e) {
                         if (limited) {
-                            return new Relation("(SELECT REGION, DESK, CCY, TRADE_DATE, NOTIONAL, PNL, CPTY, RATE_PCT FROM \"trades\")", List.of(),
+                            return new Relation("(SELECT REGION, DESK, CCY, TRADE_DATE, NOTIONAL, PNL, CPTY, RATE_PCT, CPTY_LIMIT FROM \"trades\")", List.of(),
                                     "\"t\".\"REGION\" = ?", List.of("EMEA"));
                         }
                         return new Relation("\"trades\"", List.of(), null, List.of());

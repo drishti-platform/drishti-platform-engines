@@ -476,7 +476,7 @@ public final class CustomFunctions {
     }
 
     /** A plug-in's function under its custom name (its figures labelled {@code fn:owner/name@v}). */
-    static class Renamed implements AggFunction<Object> {
+    static class Renamed implements AggFunction<Object>, com.ash.drishtiplatform.engines.analytics.functions.StateNote {
         private final String ref;
         private final AggFunction<Object> f;
 
@@ -528,6 +528,11 @@ public final class CustomFunctions {
         @Override
         public String emptyNote() {
             return f.emptyNote();
+        }
+
+        @Override
+        public String note(Object s) {
+            return f instanceof com.ash.drishtiplatform.engines.analytics.functions.StateNote n ? n.note(s) : null;
         }
 
         @Override

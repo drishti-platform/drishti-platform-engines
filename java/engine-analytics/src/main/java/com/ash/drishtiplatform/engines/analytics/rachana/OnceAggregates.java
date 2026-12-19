@@ -66,7 +66,12 @@ final class OnceAggregates {
             }
             batch[c] = s;
         }
-        Object v = f.result(f.add(f.start(), new Batch(list.size(), batch)));
+        Object state = f.add(f.start(), new Batch(list.size(), batch));
+        String conflict = f.note(state);
+        if (conflict != null) {
+            throw new ElException(com.ash.drishtiplatform.rachana.RachanaCode.EL_EVAL, conflict);                           // a parent with two values is wrong data: an error, never an empty value
+        }
+        Object v = f.result(state);
         if (v instanceof Double d && (d.isNaN() || d.isInfinite())) {
             v = null;
         }

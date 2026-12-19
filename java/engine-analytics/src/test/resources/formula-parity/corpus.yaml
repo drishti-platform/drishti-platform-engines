@@ -14,7 +14,7 @@
 
 # The pivot formula parity set (ARCHITECTURE.md section 26.5; PivotFormulaParityTest): every formula the product ships or a test writes, as
 # it was written in DEL's syntax, each field renamed onto the test fixture's columns (REGION, DESK, CCY, TRADE_DATE, NOTIONAL, PNL, CPTY,
-# SALARY, RATE_PCT), and every construct of the old grammar. The answers (answers.json) were recorded on the old parser before the fold;
+# SALARY, RATE_PCT, CPTY_LIMIT), and every construct of the old grammar. The answers (answers.json) were recorded on the old parser before the fold;
 # `rachana` is the text the saved-formula migration writes (when it differs), which must give the same answer, cell for cell.
 formulas:
 # FormulaFunctionTest, CustomFunctionsTest, ConsoleFiguresTest, PivotFunctionsApiTest (fields x, w, r, X, T, H, LAST, TO, FROM renamed)
@@ -60,9 +60,9 @@ formulas:
 - {formula: "count(where=0 < PNL < 1000)", from: "grammar", rachana: "calc(count(), where = 0 < PNL && PNL < 1000)"}
 - {formula: "distinct(CPTY)", from: "grammar"}
 - {formula: "distinct(CPTY) / count()", from: "grammar"}
-- {formula: "sum_once(SALARY, CPTY) / distinct(CPTY)", from: "grammar"}
+- {formula: "sum_once(CPTY_LIMIT, CPTY) / distinct(CPTY)", from: "grammar"}
 - {formula: "count_once(SALARY, CPTY)", from: "grammar"}
-- {formula: "avg_once(SALARY, CPTY)", from: "grammar"}
+- {formula: "avg_once(CPTY_LIMIT, CPTY)", from: "grammar"}
 - {formula: "round(sum(PNL) / count(), 2)", from: "grammar"}
 - {formula: "round(sum(PNL))", from: "grammar"}
 - {formula: "coalesce(sum(PNL, where=PNL > 1e12), 0)", from: "grammar", rachana: "coalesce(calc(sum(PNL), where=PNL > 1e12), 0)"}

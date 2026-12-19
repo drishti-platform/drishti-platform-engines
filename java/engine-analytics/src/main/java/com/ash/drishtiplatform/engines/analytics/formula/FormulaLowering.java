@@ -76,10 +76,22 @@ public final class FormulaLowering {
     /** A formula refused, with where. */
     public static final class FormulaException extends RuntimeException {
         private final int at;
+        private final transient com.ash.drishtiplatform.engines.analytics.functions.ViewRefusal.Why why;
 
         public FormulaException(String message, int at) {
+            this(message, at, null);
+        }
+
+        /** A refusal of a known kind (null: a formula that does not read). */
+        public FormulaException(String message, int at, com.ash.drishtiplatform.engines.analytics.functions.ViewRefusal.Why why) {
             super(message + (at >= 0 ? " (at character " + (at + 1) + ")" : ""));
             this.at = at;
+            this.why = why;
+        }
+
+        /** The kind of refusal, or null when the formula merely does not read. */
+        public com.ash.drishtiplatform.engines.analytics.functions.ViewRefusal.Why why() {
+            return why;
         }
 
         public int at() {
@@ -106,15 +118,32 @@ public final class FormulaLowering {
         try {
             p = CheckedMode.parse(text, com.ash.drishtiplatform.rachana.profile.Grammar.LEVEL);
         } catch (ElException e) {
-            throw new FormulaException(e.getMessage(), Math.max(0, e.position()));
+            throw new FormulaException(e.getMessage(), Math.max(0, e.position()), namesUnknownFunction(text) ? com.ash.drishtiplatform.engines.analytics.functions.ViewRefusal.Why.UNKNOWN_FUNCTION : null);
         }
         FormulaAst e = new FormulaLowering(p).node(p.expr());
         boolean[] agg = {false};
         FormulaAst.walk(e, n -> agg[0] |= n instanceof FormulaAst.Agg);
         if (!agg[0]) {
-            throw new FormulaException("a measure aggregates: write sum(x), count(), avg(x), ... (no aggregate in the formula)", -1);
+            throw new FormulaException("a measure aggregates: write sum(x), count(), avg(x), ... (no aggregate in the formula)", -1, com.ash.drishtiplatform.engines.analytics.functions.ViewRefusal.Why.AGGREGATE_MISUSE);
         }
         return e;
+    }
+
+    private static final java.util.regex.Pattern CALLED = java.util.regex.Pattern.compile("([A-Za-z_][A-Za-z0-9_]*)\\s*\\(");
+    private static final java.util.regex.Pattern QUOTED = java.util.regex.Pattern.compile("'(?:[^']|'')*'|\"[^\"]*\"");
+
+    /**
+     * Whether the text calls a function that Rachana does not have: read from the names the text calls (outside quoted text) against the
+     * language's own function table, so the kind of refusal never depends on the parser's words.
+     */
+    private static boolean namesUnknownFunction(String text) {
+        java.util.regex.Matcher m = CALLED.matcher(QUOTED.matcher(text).replaceAll("''"));
+        while (m.find()) {
+            if (!com.ash.drishtiplatform.rachana.el.Functions.arity().containsKey(Functions.oneName(m.group(1)).toLowerCase(Locale.ROOT))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** True when the text reads as a formula; the plain built-in call {@code sum(X)} is a formula too. */
@@ -194,7 +223,8 @@ public final class FormulaLowering {
             throw new FormulaException("'" + name + "' is the old syntax: a formula is Rachana (true, false, null, &&, ||, !, c ? a : b)", at(f));
         }
         if (!inAgg) {
-            throw new FormulaException(name + " is a row value: aggregate it (sum(" + name + "), avg(" + name + "), count(" + name + "))", at(f));
+            throw new FormulaException(name + " is a row value: aggregate it (sum(" + name + "), avg(" + name + "), count(" + name + "))", at(f),
+                    com.ash.drishtiplatform.engines.analytics.functions.ViewRefusal.Why.AGGREGATE_MISUSE);
         }
         return new FormulaAst.Field(name);
     }
@@ -229,10 +259,10 @@ public final class FormulaLowering {
         boolean agg = AGGREGATES.containsKey(fn);
         if (!agg && !SCALARS.containsKey(fn)) {
             throw new FormulaException("no function '" + w + "' in a formula: aggregates " + new java.util.TreeSet<>(AGGREGATES.keySet()) + "; row functions "
-                    + new java.util.TreeSet<>(SCALARS.keySet()), at);
+                    + new java.util.TreeSet<>(SCALARS.keySet()), at, com.ash.drishtiplatform.engines.analytics.functions.ViewRefusal.Why.UNKNOWN_FUNCTION);
         }
         if (agg && inAgg) {
-            throw new FormulaException(w + "(...) inside another aggregate: an aggregate takes row values", at);
+            throw new FormulaException(w + "(...) inside another aggregate: an aggregate takes row values", at, com.ash.drishtiplatform.engines.analytics.functions.ViewRefusal.Why.AGGREGATE_MISUSE);
         }
         List<Expr> positional = c.args().stream().filter(a -> !(a instanceof Expr.Absent)).toList();
         FormulaAst where = null;

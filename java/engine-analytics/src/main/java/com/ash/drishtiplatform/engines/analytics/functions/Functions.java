@@ -158,12 +158,30 @@ public final class Functions {
         try {
             return simple(text, label, provider);
         } catch (com.ash.drishtiplatform.api.error.DrishtiException e) {
-            if (!provider.capabilities().builtIns() || text == null || !com.ash.drishtiplatform.engines.analytics.formula.FormulaLowering.isFormula(text)) {
+            if (!provider.capabilities().builtIns() || text == null) {
                 throw e;
+            }
+            if (!com.ash.drishtiplatform.engines.analytics.formula.FormulaLowering.isFormula(text)) {
+                throw refusalOf(text, e);
             }
             com.ash.drishtiplatform.engines.analytics.formula.FormulaFunction f = com.ash.drishtiplatform.engines.analytics.formula.FormulaFunction.of(text);
             return new FunctionCall(f.text(), label == null || label.isBlank() ? f.text() : label.strip(), f, f.fields());
         }
+    }
+
+    /** {@code e} as a {@link ViewRefusal} (the same words) when the text is a formula refused for its use of functions; else {@code e}. */
+    private static com.ash.drishtiplatform.api.error.DrishtiException refusalOf(String text, com.ash.drishtiplatform.api.error.DrishtiException e) {
+        if (e instanceof ViewRefusal) {
+            return e;
+        }
+        try {
+            com.ash.drishtiplatform.engines.analytics.formula.FormulaLowering.lower(text);
+        } catch (com.ash.drishtiplatform.engines.analytics.formula.FormulaLowering.FormulaException f) {
+            if (f.why() != null) {
+                return new ViewRefusal(f.why(), e.getMessage().substring(e.errorCode().code().length() + 1));
+            }
+        }
+        return e;
     }
 
     private static FunctionCall simple(String text, String label, PivotProvider provider) {
@@ -172,6 +190,10 @@ public final class Functions {
             throw PivotView.bad("'" + text + "' is not a measure: write a function and its fields, sum(NOTIONAL_USD), count(), var()");
         }
         String name = m.group(1).toLowerCase(Locale.ROOT);
+        if (com.ash.drishtiplatform.engines.analytics.lang.Compiler.CONTEXT.contains(name) && !"calc".equals(name)) {   // calc(agg, where = c) is a pivot formula
+            throw new ViewRefusal(ViewRefusal.Why.UNKNOWN_FUNCTION, text + ": " + name + " is a function of model queries (a filter context), not a pivot value: "
+                    + "on a pivot write pct_of_total(...), pct_of_row(...), pct_of_column(...) or showAs");
+        }
         List<String> fields = new ArrayList<>();
         List<Double> numbers = new ArrayList<>();
         List<String> texts = new ArrayList<>();
@@ -221,7 +243,8 @@ public final class Functions {
             }
         }
         if (f.isEmpty()) {
-            throw PivotView.bad(text + ": no function '" + name + "'; the built-ins: " + String.join(", ", BUILT_INS.stream().map(Info::name).toList()));
+            throw new ViewRefusal(ViewRefusal.Why.UNKNOWN_FUNCTION, text + ": no function '" + name + "'; the built-ins: "
+                    + String.join(", ", BUILT_INS.stream().map(Info::name).toList()));
         }
         AggFunction<Object> fn = f.get();
         if (fields.size() != fn.inputs()) {
