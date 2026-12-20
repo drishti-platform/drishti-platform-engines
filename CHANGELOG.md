@@ -3,6 +3,8 @@
 
 ## Unreleased (i12)
 
+- **The capacity engine's `planner.yaml` equals Drishti's** (`drishti.hot.window-dates`, `drishti.hot.disk.max-gb`; disk sized for a 15-date window: 1M example 550 GB,
+  defaults 450 GB); kit cases re-recorded.
 - **Build plugins and logging (i12).** maven-compiler-plugin 3.16.0, shade 3.6.2; Logback 1.5.38 (the Boot 3.5 line; 1.6 moves with Boot 4).
 - **JUnit 6.1.3 (i12).** Jupiter and Platform share one number (6.1.3) in every build; test sources changed only where the compiler or a test said so.
 
