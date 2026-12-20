@@ -13,12 +13,12 @@
 # See the LICENSE file in the root of this repository for the full terms.
 
 # The single-node capacity planner (docs/guides/CLUSTER_GUIDE.md 9.7): ONE file read by three evaluators that must agree.
-#   tools/sizing_planner.py   writes docs/architecture/Drishti-Sizing-Planner.xlsx and the server's template (capacity/template/)
+#   drishti.py admin capacity-workbook   writes docs/architecture/Drishti-Sizing-Planner.xlsx and the server's template (capacity/template/)
 #   the server                GET /api/v1/admin/capacity serves this file as JSON; capacity.xlsx fills the template's Inputs
 #   the console               static/js/drishti_capacity.js evaluates the expressions as you type (Admin -> Capacity)
 # Expressions are a small Excel subset over the names below: + - * / ^ & (text), comparisons (= <> < > <= >=), IF, MAX, MIN, CEILING,
 # INT, ROUND, AND, OR, CHAR. MB is BytesPerMB (1,024 x 1,024 bytes); GB is 1,024 MB. After a change run
-# python3 tools/sizing_planner.py (the workbook, the template and the test vectors follow); --check says when they drift.
+# python3 tools/drishti.py admin capacity-workbook (the workbook, the template and the test vectors follow); --check says when they drift.
 #
 #   inputs        what a planner types (group, label, default, unit, kind int|dec|text, choices, hint)
 #   coefficients  every constant (value, unit, status measured|formula|calibrated|estimate, source)
@@ -157,7 +157,7 @@ coefficients:
   - {name: "BaseTradeRows", value: 20000, unit: "rows a day", status: "calibrated",
      source: "The measured start heap already holds the benchmark's trades (20,000 a day over 2 days, 2,000 counterparties); only rows above it are added."}
   - {name: "FooterCacheDefaultMB", value: 64, unit: "MB", status: "formula",
-     source: "CLUSTER_GUIDE.md 3.5: -Ddrishti.parquet.footer-cache-mb, 64 MB by default."}
+     source: "CLUSTER_GUIDE.md 3.5: -Dlake.parquet.footer-cache-mb, 64 MB by default."}
   - {name: "FooterBytesPerChunk", value: 700, unit: "bytes", status: "measured",
      source: "CLUSTER_GUIDE.md 3.5: about 700 bytes a column chunk of a Parquet footer."}
   - {name: "RowsPerRowGroup", value: 128000, unit: "rows", status: "estimate",
@@ -169,9 +169,9 @@ coefficients:
   - {name: "SearchBytesPerRow", value: 200, unit: "bytes", status: "estimate",
      source: "Heap of the type-ahead index a trade row of the kept day."}
   - {name: "BiQueryCacheMB", value: 64, unit: "MB", status: "formula",
-     source: "CLUSTER_GUIDE.md 3.3: drishti.bi.query.cache-max-bytes, 64 MB."}
+     source: "CLUSTER_GUIDE.md 3.3: drishti.analytics.query.cache-max-bytes, 64 MB."}
   - {name: "BiPlanAnswersMB", value: 50, unit: "MB", status: "estimate",
-     source: "CLUSTER_GUIDE.md 3.3: plan answers, 2,000 entries (drishti.bi.plan.cache-entries), about 25 KB each."}
+     source: "CLUSTER_GUIDE.md 3.3: plan answers, 2,000 entries (drishti.analytics.plan.cache-entries), about 25 KB each."}
   - {name: "HistoryCacheMB", value: 256, unit: "MB", status: "formula",
      source: "CLUSTER_GUIDE.md 3.4, CONFIGURATION.md: drishti.history.cache-mb, 256 MB."}
   - {name: "VarAnswersMB", value: 32, unit: "MB", status: "estimate",
@@ -228,8 +228,6 @@ coefficients:
      source: "EXPOSURE_GUIDE.md 27.2: trade paths in the lake, float32."}
   - {name: "ExpPathDaysKept", value: 20, unit: "days", status: "formula",
      source: "EXPOSURE_GUIDE.md 27.3: trade paths kept at full resolution for 20 business days."}
-  - {name: "ExpDiskDates", value: 60, unit: "files", status: "formula",
-     source: "CONFIGURATION.md: the exposure tier's disk-dates, 60 (the retention may keep more)."}
   - {name: "HotRowBytes", value: 4, unit: "bytes", status: "formula",
      source: "VAR_GUIDE.md 26.3: position and trade rows in float32."}
   - {name: "AggBytes", value: 8, unit: "bytes", status: "formula",
@@ -240,8 +238,10 @@ coefficients:
      source: "CLUSTER_GUIDE.md 2.3: a stress window of 250 days."}
   - {name: "LakeBytesPerValue", value: 2.9535, unit: "bytes", status: "calibrated",
      source: "Re-benchmark: 2.8 GB of lake for two dates of 1,000,000 vectors of 509 values (read as GB of 1,024 MB, the larger reading)."}
-  - {name: "DiskDates", value: 60, unit: "files", status: "formula",
-     source: "CONFIGURATION.md: drishti.var.tier.disk-dates, 60 hot files kept on disk."}
+  - {name: "HotWindowDates", value: 15, unit: "dates", status: "formula",
+     source: "CONFIGURATION.md: drishti.hot.window-dates, the 15 newest dates of every table and module keep a hot file."}
+  - {name: "HotDiskDefaultGB", value: 50, unit: "GB", status: "formula",
+     source: "CONFIGURATION.md: drishti.hot.disk.max-gb, 50."}
   - {name: "CurrencyRetentionDates", value: 5, unit: "dates", status: "formula",
      source: "CLUSTER_GUIDE.md 3.1: currency books kept on disk for 5 dates."}
   - {name: "SpillFactor", value: 3, unit: "× hot file", status: "formula",
@@ -501,18 +501,24 @@ results:
       - {name: "DiskLakeVarGB", label: "VaR lake (the lake folder)", unit: "GB",
          expression: "LakeDates*LakeVarDateMB/1024",
          why: "Every date kept."}
+      - {name: "HotWindow", label: "Dates kept hot (the window)", unit: "dates",
+         expression: "MAX(HotWindowDates,MAX(DatesInMemory,ExposureOn*ExpHotDates))",
+         why: "The shipped window of 15 dates, never fewer than the dates held open."}
       - {name: "HotDatesOnDisk", label: "VaR hot files kept", unit: "dates",
-         expression: "MIN(LakeDates,DiskDates)+PinnedDisk",
-         why: "disk-dates (60) and the pinned dates on disk."}
-      - {name: "DiskHotGB", label: "VaR hot files (var/hot)", unit: "GB",
+         expression: "MIN(LakeDates,HotWindow)+PinnedDisk",
+         why: "The hot window and the pinned dates on disk."}
+      - {name: "DiskHotGB", label: "VaR hot files (hot)", unit: "GB",
          expression: "(HotDatesOnDisk*(HotFileBookMB+StressFileMB)+CcysAhead*MIN(HotDatesOnDisk,CurrencyRetentionDates)*HotFileBookMB)/1024",
          why: "Each kept date's book and stress book; currency books for the 5 newest dates."}
       - {name: "DiskSpillGB", label: "Spill and temporary files (tmp/server)", unit: "GB",
          expression: "LoadThreads*SpillFactor*HotFileBookMB/1024",
          why: "The disk guard reserves 3 × the largest hot file for each load running."}
-      - {name: "DiskExpHotGB", label: "Exposure hot files (ccr/hot)", unit: "GB",
-         expression: "MIN(LakeDates,ExpDiskDates)*ExpHotFileMB/1024",
-         why: "60 dates of exposure hot files."}
+      - {name: "DiskExpHotGB", label: "Exposure hot files (hot)", unit: "GB",
+         expression: "MIN(LakeDates,HotWindow)*ExpHotFileMB/1024",
+         why: "The same window of exposure hot files."}
+      - {name: "HotFolderGB", label: "The hot folder at its cap (hot)", unit: "GB",
+         expression: "MAX(HotDiskDefaultGB,CEILING(DiskHotGB+DiskExpHotGB+DiskSpillGB,1))",
+         why: "The folder may fill to drishti.hot.disk.max-gb: the VaR and exposure files with the reserve of the builds, and the lake tables' own hot files in what is left; never under the default of 50 GB."}
       - {name: "DiskExpLakeGB", label: "Exposure trade paths (the lake)", unit: "GB",
          expression: "ExposureOn*MIN(LakeDates,ExpPathDaysKept)*ExpTrades*Paths*TimeSteps*ExpPathBytes/BytesPerMB/1024",
          why: "20 business days of trade paths in float32."}
@@ -538,7 +544,7 @@ results:
          expression: "DumpsKept*XmxGB",
          why: "A dump on OutOfMemoryError is about the heap's size."}
       - {name: "DiskUsedGB", label: "Disk in use", unit: "GB",
-         expression: "DiskLakeVarGB+DiskIntradayLakeGB+DiskIntradayTmpGB+DiskHotGB+DiskSpillGB+DiskExpHotGB+DiskExpLakeGB+DiskTradesLakeGB+DiskTradeCachesGB+DiskBiGB+DiskLogsGB+DiskDumpsGB",
+         expression: "DiskLakeVarGB+DiskIntradayLakeGB+DiskIntradayTmpGB+HotFolderGB+DiskExpLakeGB+DiskTradesLakeGB+DiskTradeCachesGB+DiskBiGB+DiskLogsGB+DiskDumpsGB",
          why: "Every folder together."}
       - {name: "DiskRecommendedGB", label: "Recommended disk (lake local)", unit: "GB",
          expression: "CEILING(MAX(DiskUsedGB/(1-MinFreePercent/100),DiskUsedGB+MinFreeGB),DiskStepGB)",
@@ -583,7 +589,7 @@ results:
          why: "Only with drishti.var.tier.mode: heap, every vector in float64 on the heap."}
 
 settings:
-  - {name: "SetHotDates", key: "drishti.var.hot-dates", unit: "dates", env: "DRISHTI_VAR_HOT_DATES", envSource: "docs",
+  - {name: "SetHotDates", key: "drishti.module.banking.var.hot-dates", unit: "dates", env: "DRISHTI_MODULE_BANKING_VAR_HOT_DATES", envSource: "docs",
      expression: "DatesInMemory",
      why: "Dates in memory."}
   - {name: "SetOpenHeapMB", key: "drishti.var.open-heap-mb", unit: "MB", env: "DRISHTI_VAR_OPEN_HEAP_MB", envSource: "docs",
@@ -601,12 +607,12 @@ settings:
   - {name: "SetStress", key: "drishti.var.stress.enabled", unit: "text", env: "DRISHTI_VAR_STRESS_ENABLED", envSource: "docs",
      expression: "IF(StressOn=1,\"true\",\"false\")",
      why: "Offer stressed VaR."}
-  - {name: "SetMaxDiskGB", key: "drishti.var.tier.max-disk-gb", unit: "GB", env: "DRISHTI_VAR_MAX_DISK_GB", envSource: "docs",
-     expression: "CEILING(DiskHotGB+DiskSpillGB,1)",
-     why: "Every hot file kept plus the reserve of the builds."}
-  - {name: "SetDiskDates", key: "drishti.var.tier.disk-dates", unit: "files", env: "DRISHTI_VAR_TIER_DISKDATES", envSource: "relaxed",
-     expression: "DiskDates",
-     why: "The default, 60."}
+  - {name: "SetHotWindowDates", key: "drishti.hot.window-dates", unit: "dates", env: "DRISHTI_HOT_WINDOW_DATES", envSource: "docs",
+     expression: "HotWindow",
+     why: "The newest dates of every table and module that keep a hot file: the default, 15, or the dates held open when they are more."}
+  - {name: "SetHotDiskGB", key: "drishti.hot.disk.max-gb", unit: "GB", env: "DRISHTI_HOT_DISK_MAX_GB", envSource: "docs",
+     expression: "HotFolderGB",
+     why: "The node's one cap: the VaR and exposure hot files of the window plus the reserve of the builds, never under the default of 50 GB. The planner does not size the lake tables' own hot files: raise it when Admin shows the folder at its cap."}
   - {name: "SetExpHotDates", key: "drishti.ccr.exposure.hot-dates", unit: "dates", env: "DRISHTI_EXPOSURE_HOT_DATES", envSource: "docs", condition: "ExposureOn=1",
      expression: "ExpHotDates",
      why: "Exposure dates in memory (only when exposure is on)."}
@@ -666,8 +672,8 @@ jvm:
   - {name: "JvmTmp", flag: "-Djava.io.tmpdir", source: "documented", condition: "always",
      expression: "\"-Djava.io.tmpdir=\"&DataFolder&\"/tmp/server\"",
      why: "Native libraries unpack and temporary files go under the data folder."}
-  - {name: "JvmFooter", flag: "-Ddrishti.parquet.footer-cache-mb", source: "documented", condition: "always",
-     expression: "\"-Ddrishti.parquet.footer-cache-mb=\"&FooterCacheMB",
+  - {name: "JvmFooter", flag: "-Dlake.parquet.footer-cache-mb", source: "documented", condition: "always",
+     expression: "\"-Dlake.parquet.footer-cache-mb=\"&FooterCacheMB",
      why: "The Parquet footer cache computed above."}
   - {name: "JvmGrace", flag: "-Ddrishti.open-dates.net-grace-seconds", source: "documented", condition: "always",
      expression: "\"-Ddrishti.open-dates.net-grace-seconds=\"&NetGraceSeconds",
@@ -744,9 +750,9 @@ calibration:
 examples:
   - name: production
     inputs: {}
-    expected: {"HbFormula": 223.1, "HeapBook": 211.6, "HeapBase": 294.2, "HeapDates": 2327.9, "HeapIntraday": 1627.2, "HeapSteady": 5242.9, "HeapLoadTransient": 1367.4, "XmxGB": 10, "GcChoice": "G1", "SetOpenHeapMB": 3968, "AutoNetMB": 1024.0, "HotFileBookMB": 898.3, "PageCacheMB": 6699.2, "RamRecommendedGB": 24, "RamMinimumGB": 16, "DiskLakeVarGB": 105.8, "DiskIntradayLakeGB": 41.3, "DiskHotGB": 52.6, "DiskUsedGB": 375.4, "DiskRecommendedGB": 450, "DiskLocalRecommendedGB": 150, "CoresRecommended": 8, "FirstOpenSec": 5.5}
+    expected: {"HbFormula": 223.1, "HeapBook": 211.6, "HeapBase": 294.2, "HeapDates": 2327.9, "HeapIntraday": 1627.2, "HeapSteady": 5242.9, "HeapLoadTransient": 1367.4, "XmxGB": 10, "GcChoice": "G1", "SetOpenHeapMB": 3968, "AutoNetMB": 1024.0, "HotFileBookMB": 898.3, "PageCacheMB": 6699.2, "RamRecommendedGB": 24, "RamMinimumGB": 16, "DiskLakeVarGB": 105.8, "DiskIntradayLakeGB": 41.3, "DiskHotGB": 13.2, "HotFolderGB": 50, "DiskUsedGB": 367.5, "DiskRecommendedGB": 450, "DiskLocalRecommendedGB": 150, "CoresRecommended": 8, "FirstOpenSec": 5.5}
   - name: benchmark
     inputs: {"Positions": 1000000, "Trades": 1000000, "Portfolios": 15000, "BasketMembers": 2000000, "Nodes": 27024, "BooksCells": 130000, "IntradayBatches": 0, "UpdatesPerBatch": 0, "TradeRowsPerDay": 20000}
-    expected: {"HbFormula": 743.8, "HeapBook": 705.4, "HeapBase": 688.8, "HeapDates": 7759.7, "HeapIntraday": 0.0, "HeapSteady": 9041.6, "HeapLoadTransient": 3328.0, "XmxGB": 18, "GcChoice": "ZGC", "SetOpenHeapMB": 7808, "AutoNetMB": 3660.8, "HotFileBookMB": 2994.2, "PageCacheMB": 22330.8, "RamRecommendedGB": 48, "RamMinimumGB": 32, "DiskLakeVarGB": 352.8, "DiskIntradayLakeGB": 0.0, "DiskHotGB": 175.4, "DiskUsedGB": 602.6, "DiskRecommendedGB": 700, "DiskLocalRecommendedGB": 300, "CoresRecommended": 12, "FirstOpenSec": 18.5}
+    expected: {"HbFormula": 743.8, "HeapBook": 705.4, "HeapBase": 688.8, "HeapDates": 7759.7, "HeapIntraday": 0.0, "HeapSteady": 9041.6, "HeapLoadTransient": 3328.0, "XmxGB": 18, "GcChoice": "ZGC", "SetOpenHeapMB": 7808, "AutoNetMB": 3660.8, "HotFileBookMB": 2994.2, "PageCacheMB": 22330.8, "RamRecommendedGB": 48, "RamMinimumGB": 32, "DiskLakeVarGB": 352.8, "DiskIntradayLakeGB": 0.0, "DiskHotGB": 43.9, "HotFolderGB": 62, "DiskUsedGB": 471.6, "DiskRecommendedGB": 550, "DiskLocalRecommendedGB": 150, "CoresRecommended": 12, "FirstOpenSec": 18.5}
 
 calibrationExpected: {"CalHeapStart": 769.0, "CalHeapOne": 1491.0, "CalHeapTwo": 2213.0, "CalRssStart": 2875.0, "CalRssOne": 5156.1, "CalRssTwo": 6899.2, "CalLakeTwoGB": 2.8, "CalWarmHeap": 2336.3, "CalRssEnd": 11681.2, "CalReqPerSec": 183.3}
