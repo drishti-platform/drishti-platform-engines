@@ -1,7 +1,7 @@
 <!-- Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Drishti Engines. Proprietary: see LICENSE. -->
 # Changelog
 
-## 0.5.0 (2026-12-22)
+## 0.5.0 (2026-12-20)
 
 - **The capacity engine's `planner.yaml` equals Drishti's** (`drishti.hot.window-dates`, `drishti.hot.disk.max-gb`; disk sized for a 15-date window: 1M example 550 GB,
   defaults 450 GB); kit cases re-recorded.
