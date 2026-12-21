@@ -13,7 +13,7 @@
 # See the LICENSE file in the root of this repository for the full terms.
 engine: 1
 id: tests-sick
-version: 0.5.0
+version: 0.6.0
 title: Worker shell test engine (degraded)
 about: >-
   The test engine of the worker shell: an engine written in Python with no Java of its own, summing a column by key. It is the worker

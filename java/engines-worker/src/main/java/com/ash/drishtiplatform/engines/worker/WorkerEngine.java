@@ -73,6 +73,7 @@ public class WorkerEngine extends EngineBase {
     private final ClassLoader resources;
     private final WorkerKinds kind;
     private final String entry;
+    private final Code code;
     private volatile Map<String, PoolSettings> settings = Map.of();
     private volatile Map<String, PythonPool> pools = Map.of();
     private volatile Map<String, String> columnTypes = Map.of();
@@ -82,30 +83,44 @@ public class WorkerEngine extends EngineBase {
     private volatile Instant probedAt;
     private volatile List<String> verdict = List.of();
 
+    /** The author's package when it is not in a JAR's resources: read at each start of the engine, never kept. */
+    @FunctionalInterface
+    public interface Code {
+
+        /** The files of the package, path on the worker to bytes; an {@link java.io.IOException} says in words why it cannot be used. */
+        Map<String, byte[]> read() throws java.io.IOException;
+    }
+
     /**
      * An engine whose descriptor names its worker ({@code worker: <kind>:<module>:<Class>}); a descriptor without one is refused in words. (The
      * engine host pairs a descriptor with a registered class only when the descriptor has no {@code worker:}, so a JAR's descriptor leaves it out and its
      * generated class names the worker: {@link #WorkerEngine(Descriptor, ClassLoader, String)}.)
      */
     protected WorkerEngine(Descriptor descriptor, ClassLoader resources) {
-        this(descriptor, resources, WorkerKinds.resolve(descriptor.worker()));
+        this(descriptor, resources, WorkerKinds.resolve(descriptor.worker()), null);
     }
 
     /** An engine whose generated class names its worker, {@code <kind>:<module>:<Class>}: the one place a module's engine says which class it runs. */
     protected WorkerEngine(Descriptor descriptor, ClassLoader resources, String worker) {
-        this(descriptor, resources, WorkerKinds.resolve(worker));
+        this(descriptor, resources, WorkerKinds.resolve(worker), null);
+    }
+
+    /** As {@link #WorkerEngine(Descriptor, ClassLoader, String)}, with the author's package from {@code code} and not from {@code resources}. */
+    protected WorkerEngine(Descriptor descriptor, ClassLoader resources, String worker, Code code) {
+        this(descriptor, resources, WorkerKinds.resolve(worker), java.util.Objects.requireNonNull(code));
     }
 
     /** An engine of {@code kind} serving {@code entry} ({@code module:Class}), for an engine whose descriptor does not say. */
     protected WorkerEngine(Descriptor descriptor, ClassLoader resources, WorkerKinds kind, String entry) {
-        this(descriptor, resources, new WorkerKinds.Entry(kind, entry));
+        this(descriptor, resources, new WorkerKinds.Entry(kind, entry), null);
     }
 
-    private WorkerEngine(Descriptor descriptor, ClassLoader resources, WorkerKinds.Entry e) {
+    private WorkerEngine(Descriptor descriptor, ClassLoader resources, WorkerKinds.Entry e, Code code) {
         super(descriptor);
         this.resources = resources;
         this.kind = e.kind();
         this.entry = e.entry();
+        this.code = code;
     }
 
     /** The kind of worker this engine runs. */
@@ -166,7 +181,9 @@ public class WorkerEngine extends EngineBase {
             Folders.privateFolder(work);
             Scratch.sweep(work.resolve("scratch"));
             path.add(work.relativize(Sdk.install(work.resolve("sdk"), resources, kind.resources(), kind.marker())).toString().replace('\\', '/'));
-            if (resources.getResource(CODE_RESOURCES + WorkerKinds.INDEX) != null) {
+            if (code != null) {
+                path.add(work.relativize(Sdk.install(work.resolve("code"), code.read())).toString().replace('\\', '/'));
+            } else if (resources.getResource(CODE_RESOURCES + WorkerKinds.INDEX) != null) {
                 path.add(work.relativize(Sdk.install(work.resolve("code"), resources, CODE_RESOURCES, null)).toString().replace('\\', '/'));
             }
         } catch (java.io.IOException | RuntimeException e) {
