@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Drishti Engines. Proprietary: see LICENSE. -->
 # Changelog
 
+## 0.6.0 (unreleased)
+
+- **A worker engine without a JAR.** `SuppliedWorkerEngine` runs a worker class whose package the host supplies as checked bytes: no generated class, no
+  JAR. The engines of a JAR work as before.
+- **A worker package left behind by a killed server is checked before it is used again.** The folder is named by the full digest, and it is written again
+  when any file in it differs.
+
 ## 0.5.0 (2026-12-20)
 
 - **The capacity engine's `planner.yaml` equals Drishti's** (`drishti.hot.window-dates`, `drishti.hot.disk.max-gb`; disk sized for a 15-date window: 1M example 550 GB,

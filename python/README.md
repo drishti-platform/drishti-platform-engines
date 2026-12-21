@@ -35,7 +35,17 @@ lifecycle: init(EngineContext), start() pool up, suspend() no new work, resume()
 
 ## Hosting your own engine: the worker shell (`engines-worker`)
 
-An engine written in Python needs no Java of its own. Its engine JAR holds one generated class, `class XEngine extends WorkerEngine` whose constructor names the worker, `python:<module>:<Class>` (the class is a `drishti_engine_python.contract.Engine`), the descriptor (which leaves `worker:` out: the engine host pairs a descriptor with its class only without it), and the author's package under `engine-code/` (listed in `engine-code/index.txt`, one relative file a line). `WorkerEngine` (module `java/engines-worker`) asks the host's worker seam for the pools, hands each output's inputs over as table files, calls the output's name on the class and reads its table back. It names no language: `WorkerKinds` is the one table (`python` today), so a Rust worker is a new row plus a frame loop that passes the same TCK cases.
+An engine written in Python needs no Java of its own. Two ways carry its class (a `drishti_engine_python.contract.Engine`) to the shell:
+
+- **In a Drishti module, no JAR:** the module names the class in its manifest (`engines: {python: [{id, entry}]}`) and the server makes the one generic
+  engine, `SuppliedWorkerEngine`, from the descriptor and the module's checked files. No Java is written, generated or built. This is the way for a new module.
+- **In an engine JAR**, for a host that installs JARs:
+
+The package a worker runs is written into a folder named by its digest. A folder an earlier run left is compared file by file and written again when anything differs.
+
+**Limitation:** the digest covers the package, not the node's Python interpreter or the libraries installed in it.
+
+The JAR holds one generated class, `class XEngine extends WorkerEngine` whose constructor names the worker, `python:<module>:<Class>` (the class is a `drishti_engine_python.contract.Engine`), the descriptor (which leaves `worker:` out: the engine host pairs a descriptor with its class only without it), and the author's package under `engine-code/` (listed in `engine-code/index.txt`, one relative file a line). `WorkerEngine` (module `java/engines-worker`) asks the host's worker seam for the pools, hands each output's inputs over as table files, calls the output's name on the class and reads its table back. It names no language: `WorkerKinds` is the one table (`python` today), so a Rust worker is a new row plus a frame loop that passes the same TCK cases.
 
 - **Options** are the python engine's pool vocabulary (`workers-max`, `memory-mb`, `timeout-seconds`, ...), all optional; `column-types: ["INPUT.COLUMN:type"]` types the non-text columns handed over.
 - **Health:** define `health(self) -> (state, reasons)` on the class (`UP`, `DEGRADED`, `DOWN`); the worker answers the `health` call kind with it and `WorkerEngine.probe()` keeps the verdict for `health()`.

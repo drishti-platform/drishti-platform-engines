@@ -139,4 +139,34 @@ class WorkerEngineTest {
             e.shutdown();
         }
     }
+
+    /** The package supplied by the host (no JAR): it runs, a tampered folder left by a killed run is written again, and a package that cannot be read stops the start in words. */
+    @Test
+    void aSuppliedPackageRunsAndAFolderLeftBehindIsNeverTrusted() throws Exception {
+        Descriptor d = new TestsEngine().descriptor();
+        Map<String, byte[]> code = Map.of("tests_engine/__init__.py", new byte[0],
+                "tests_engine/echo.py", Files.readAllBytes(Path.of("src/test/resources/engine-code/tests_engine/echo.py")));
+        Path root = dir.resolve("supplied").resolve("code");
+        Path left = com.ash.drishtiplatform.engines.python.Sdk.install(root, code);
+        Path file = left.resolve("tests_engine/echo.py");
+        assertThat(left.getFileName().toString()).as("the full digest").hasSize(96);
+        assertThat(file.toFile().setWritable(true)).isTrue();
+        Files.writeString(file, "raise SystemExit('not the checked code')");
+        SuppliedWorkerEngine e = new SuppliedWorkerEngine(d, getClass().getClassLoader(), "python:tests_engine.echo:Echo", () -> code);
+        e.init(context(d, "supplied", Map.of()));
+        e.start();
+        try {
+            assertThat(Files.readAllBytes(file)).isEqualTo(code.get("tests_engine/echo.py"));
+            assertThat(e.probe()).isEmpty();
+        } finally {
+            e.shutdown();
+        }
+        assertThat(root).doesNotExist();
+        SuppliedWorkerEngine gone = new SuppliedWorkerEngine(d, getClass().getClassLoader(), "python:tests_engine.echo:Echo", () -> {
+            throw new java.io.IOException("the file echo.py changed since it was checked");
+        });
+        gone.init(context(d, "supplied-gone", Map.of()));
+        org.assertj.core.api.Assertions.assertThatThrownBy(gone::start).isInstanceOf(EngineException.class).hasMessageContaining("echo.py changed");
+        gone.shutdown();
+    }
 }
