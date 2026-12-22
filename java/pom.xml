@@ -44,7 +44,7 @@
     <!-- engine-analytics runs inside the framework's process: the EXACT versions the framework pins (its pom: drishti.rachana.version, duckdb.version, and
          the Spring Boot BOM's jackson and slf4j); a difference here is a difference in bits, so the two are changed together -->
     <drishti.api.version>1.1.0</drishti.api.version>
-    <drishti.rachana.version>1.10.0</drishti.rachana.version>
+    <drishti.rachana.version>1.10.1</drishti.rachana.version>
     <!-- Drishti Math (the framework provides it, M4 ruling): the EXACT version the framework pins (its drishti.math.version) -->
     <drishti.math.version>0.3.0</drishti.math.version>
     <duckdb.version>1.5.6.0</duckdb.version>

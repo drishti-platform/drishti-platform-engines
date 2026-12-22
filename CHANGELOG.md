@@ -1,7 +1,7 @@
 <!-- Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Drishti Engines. Proprietary: see LICENSE. -->
 # Changelog
 
-## 0.6.0 (unreleased)
+## 0.6.0 (2026-12-22)
 
 - **A worker engine without a JAR.** `SuppliedWorkerEngine` runs a worker class whose package the host supplies as checked bytes: no generated class, no
   JAR. The engines of a JAR work as before.
