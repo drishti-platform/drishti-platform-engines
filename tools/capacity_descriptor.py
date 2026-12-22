@@ -81,7 +81,7 @@ def build() -> str:
         "      - { name: VALUE, type: number, nullable: false, label: Value, measure: true, exact: \"relative:1e-9\" }",
         "  lines:",
         "    title: Text lines",
-        "    about: Every computed text of the plan: the settings, the JVM arguments, the command line, the YAML block and the warnings.",
+        "    about: " + q("Every computed text of the plan: the settings, the JVM arguments, the command line, the YAML block and the warnings."),
         "    params: [" + ", ".join(names) + "]",
         "    key: [NAME]",
         "    order: [ORDINAL]",

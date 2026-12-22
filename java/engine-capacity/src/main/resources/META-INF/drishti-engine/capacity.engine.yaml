@@ -64,7 +64,7 @@ outputs:
       - { name: VALUE, type: number, nullable: false, label: Value, measure: true, exact: "relative:1e-9" }
   lines:
     title: Text lines
-    about: Every computed text of the plan: the settings, the JVM arguments, the command line, the YAML block and the warnings.
+    about: "Every computed text of the plan: the settings, the JVM arguments, the command line, the YAML block and the warnings."
     params: [positions, trades, trades-per-fungible, portfolios, basket-members, nodes, books-cells, scenarios, trade-ccys-per-node, lake-years, hot-dates, pinned-mem, pinned-disk, ccys-ahead, stress-on, intraday-batches, updates-per-batch, exposure-on, netting-sets, exp-trades, paths, time-steps, exp-hot-dates, trade-rows-per-day, trade-days-kept, trade-connectors, users, peak-rps, var-share, java-version, load-threads, collector, data-folder, server-jar]
     key: [NAME]
     order: [ORDINAL]

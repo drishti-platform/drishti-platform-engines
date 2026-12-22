@@ -55,7 +55,7 @@ inputs:
     mode: session
   design:
     contract: protein/design@1
-    about: One row per protein design: its round, parent, activity and measurements.
+    about: "One row per protein design: its round, parent, activity and measurements."
     key: [ DESIGN_ID ]
     columns: [ DESIGN_ID, PROTEIN, ROUND, PARENT, N_CHANGES, ACTIVITY, DELTA_TM, MODEL_SCORE, STATUS ]
     mode: session

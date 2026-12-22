@@ -132,7 +132,7 @@ params:
     type: document
     schema: { type: object }
     label: Column types
-    help: A transform's declared column types (date, timestamp, string, ...): text the contract calls a date is read as one.
+    help: "A transform's declared column types (date, timestamp, string, ...): text the contract calls a date is read as one."
   params:
     type: document
     schema: { type: object }
@@ -176,7 +176,7 @@ outputs:
       - { name: CELLS, type: string,  nullable: false, label: "Row as JSON" }
   visual:
     title: Visual
-    about: A chart made by approved visual code, as data: a drishti-chart, ECharts or Vega-Lite specification (JSON), SVG text or PNG (base64); never script or HTML.
+    about: "A chart made by approved visual code, as data: a drishti-chart, ECharts or Vega-Lite specification (JSON), SVG text or PNG (base64); never script or HTML."
     params: [ item, version, inputs, tables, frame, format, params ]
     needs: [ code, frames ]
     key: [ ITEM ]
