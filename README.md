@@ -13,7 +13,7 @@ modules: [engine-capacity, engine-genomics-workbench, engine-indicators, engine-
 depends-on: [engine-api (provided by the host), pyarrow (the python engine's worker interpreter; checked, never installed), tools-xlsx (provided: the workbook writer), engine-tck and engine-cli (test: the kit)]
 commands: {build: "cd java && ./mvnw clean verify", kit: "java -jar engine-tck-<v>-cli.jar tck run --engine <jar> --cases <dir> --out <dir>"}
 consumers: [Drishti (the host): its install holds the capacity, indicators and python JARs in <home>/lib/engines; the Drishti Genomics application installs engine-genomics-workbench into its own engines folder]
-design: docs/plans/ENGINE_INTEGRATION_DESIGN.md in the Drishti repository (sections 2, 14 and the owner direction of 2026-11-22)
+design: docs/plans/ENGINE_INTEGRATION_DESIGN.md in the Drishti repository (sections 2 and 14)
 licence: proprietary (LICENSE)
 ---
 
