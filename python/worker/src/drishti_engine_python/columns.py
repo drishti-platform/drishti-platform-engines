@@ -118,8 +118,11 @@ class Columns:
         pa, pc = frames.pa, _pc()
         a = self.arrow(column)
         values = list(value) if isinstance(value, (list, tuple, set)) else [value]
+        coded = pa.types.is_dictionary(a.type)                       # a column the host supplies as one value
         try:
-            mask = pc.is_in(a, value_set=pa.array(values, type=a.type), skip_nulls=False)
+            mask = pc.is_in(a.dictionary if coded else a, value_set=pa.array(values, type=a.type.value_type if coded else a.type), skip_nulls=False)
+            if coded:
+                mask = mask.take(a.indices)
         except (pa.ArrowInvalid, pa.ArrowTypeError, pa.ArrowNotImplementedError) as e:
             raise ComputeError(f"column '{column}' of input '{self._name}' cannot be compared with {values!r} ({e})") from None
         if pc.all(mask, min_count=0).as_py():

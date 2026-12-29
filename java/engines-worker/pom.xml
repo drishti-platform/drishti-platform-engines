@@ -33,6 +33,7 @@
     <dependency><groupId>com.ash.drishtiplatform.api.engine</groupId><artifactId>engine-tck</artifactId><scope>test</scope></dependency>
     <dependency><groupId>com.ash.drishtiplatform.api.engine</groupId><artifactId>engine-host-arrow</artifactId><version>${engine.kit.version}</version><scope>test</scope></dependency>
     <dependency><groupId>com.ash.drishtiplatform.api.engine</groupId><artifactId>engine-inputs-files</artifactId><version>${engine.kit.version}</version><scope>test</scope></dependency>
+    <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><scope>test</scope></dependency>
     <!-- the reference host's Arrow table files need Math's reader and an allocator, as a host brings them -->
     <dependency><groupId>com.ash.drishtiplatform.math</groupId><artifactId>math-arrow</artifactId><scope>test</scope><version>${drishti.math.version}</version></dependency>
     <dependency><groupId>org.apache.arrow</groupId><artifactId>arrow-memory-unsafe</artifactId><version>${arrow.version}</version><scope>test</scope></dependency>

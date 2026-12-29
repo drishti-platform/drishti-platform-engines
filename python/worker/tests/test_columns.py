@@ -96,6 +96,23 @@ def test_where_keeps_matching_rows_in_file_order_and_none_matches_empty_cells(co
     assert cols.where("ID", ["a", "b", "c"]) is cols
 
 
+def test_a_column_the_host_supplies_reads_as_the_written_one(tmp_path):
+    written = _written(tmp_path, pa.table({"ID": ["a", "b", "c"], "business_date": ["2026-01-02"] * 3}))
+    path = _hot(tmp_path)
+    leased = _leased(tmp_path, {"x": path}, {"x": _lease(path, fields={"ID": "$id", "business_date": "c:business_date"},
+                                                          constants={"business_date": "2026-01-02"})})
+    for cols in (written.columns("x"), leased.columns("x")):
+        assert cols.names == ["ID", "business_date"]
+        assert cols.records() == [("a", "2026-01-02"), ("b", "2026-01-02"), ("c", "2026-01-02")]
+        assert cols.where("business_date", "2026-01-02") is cols
+        assert cols.where("business_date", ["2026-01-03", None]).rows == 0
+        assert cols.where("ID", ["b"]).texts("business_date") == ["2026-01-02"]
+        codes, values = cols.codes("business_date")
+        assert codes.tolist() == [0, 0, 0] and values == ["2026-01-02"]
+    written.close()
+    leased.close()
+
+
 def test_records_is_bounded_by_the_pool_limit(tmp_path):
     inputs = _written(tmp_path, TABLE, max_rows=2)
     with pytest.raises(ComputeError, match="max-input-rows"):

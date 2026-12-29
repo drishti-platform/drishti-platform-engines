@@ -231,7 +231,7 @@ class Inputs:
         t = self._file_table(name)
         fields = lease.get("fields")
         if fields:
-            t = self._named(t, fields, lease.get("types") or {})
+            t = self._named(t, fields, lease.get("types") or {}, lease.get("constants") or {})
         lo, hi = lease.get("from", -1), lease.get("to", -1)
         if lo is not None and lo >= 0:
             if hi < lo or hi > t.num_rows:
@@ -246,12 +246,19 @@ class Inputs:
         return self._maps[name]
 
     @staticmethod
-    def _named(t, fields: dict, types: dict):
-        """The file's fields under the declared column names (no copy); an integer or boolean column the file holds as numbers is cast."""
+    def _named(t, fields: dict, types: dict, constants: dict):
+        """The file's fields under the declared column names (no copy); an integer or boolean column the file holds as numbers is cast. A
+        ``c:`` field is not in the file: the host's one value for it (``constants``), as a dictionary column of one entry."""
         pa = frames.pa
         import pyarrow.compute as pc  # noqa: WPS433
         names, cols = [], []
         for column, field in fields.items():
+            if field.startswith("c:"):
+                if column not in constants:
+                    raise ComputeError(f"the lease gives no value for the column '{column}'")
+                names.append(column)
+                cols.append(pa.DictionaryArray.from_arrays(pa.repeat(pa.scalar(0, pa.int32()), t.num_rows), pa.array([constants[column]], pa.string())))
+                continue
             col = t.column(field)
             want = types.get(column)
             if want in ("integer", "boolean") and pa.types.is_floating(col.type):

@@ -45,4 +45,5 @@ outputs:
       - { name: BOOK, type: string, nullable: false, label: Book }
       - { name: SCENARIO, type: integer, nullable: false, label: Scenario }
       - { name: SUM, type: number, nullable: false, label: Sum, exact: bits }
+      - { name: LENGTHS, type: integer, nullable: false, label: "Lengths of the rows" }
       - { name: LEASED, type: integer, nullable: false, label: Read in place }

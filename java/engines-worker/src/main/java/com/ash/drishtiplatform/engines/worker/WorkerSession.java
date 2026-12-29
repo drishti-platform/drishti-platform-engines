@@ -401,7 +401,7 @@ final class WorkerSession implements Session {
             }
             String type = types.getOrDefault(name + "." + c, "string");
             boolean numeric = "number".equals(type) || "integer".equals(type) || "boolean".equals(type);
-            if (numeric != field.startsWith("n:")) {
+            if (numeric != field.startsWith("n:")) {                  // a constant ("c:") is text
                 return false;
             }
         }

@@ -16,6 +16,7 @@
 package com.ash.drishtiplatform.engines.worker;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.ash.drishtiplatform.api.engine.Answer;
 import com.ash.drishtiplatform.api.engine.BatchSink;
@@ -39,7 +40,11 @@ import com.ash.drishtiplatform.api.engine.host.Params;
 import com.ash.drishtiplatform.api.engine.host.arrow.ArrowTableFiles;
 import com.ash.drishtiplatform.api.engine.host.process.Supervisor;
 import com.ash.drishtiplatform.api.engine.inputs.RowInputs;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -48,6 +53,7 @@ import java.nio.file.StandardOpenOption;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +63,7 @@ import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.zip.GZIPInputStream;
 import org.apache.arrow.memory.BufferAllocator;
 import org.apache.arrow.memory.RootAllocator;
 import org.apache.arrow.vector.FieldVector;
@@ -79,57 +86,141 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class WorkerSessionInputsTest {
 
-    private static final int WIDTH = 3;
-    private static final String[] IDS = {"p1", "p2", "p3", "p4", "p5"};
-    private static final String[] BOOKS = {"A", "B", "A", "B", "A"};
-
     @TempDir Path dir;
 
-    private static double pnl(int row, int scenario) {
-        return (row + 1) * 0.1 + scenario * 100.3;
+    /** The positions of one date: ids, their books, and each row's P&L vector (null: the row has none). */
+    private record Data(String[] ids, String[] books, double[][] pnl) {
+
+        int width() {
+            return Arrays.stream(pnl).mapToInt(v -> v == null ? 0 : v.length).max().orElse(0);
+        }
     }
 
-    /** The Java sum, per book and scenario, of the rows of the books given. */
-    private static Map<String, Double> javaSum(Set<String> books) {
-        Map<String, Double> out = new TreeMap<>();
-        for (int i = 0; i < IDS.length; i++) {
-            for (int s = 0; s < WIDTH && books.contains(BOOKS[i]); s++) {
-                out.merge(BOOKS[i] + "/" + s, pnl(i, s), Double::sum);
+    private record Result(Map<String, Double> sums, Map<String, Long> lengths, Set<Long> leased) {}
+
+    /** Ragged lengths and a row with no vector. */
+    private static Data small() {
+        String[] books = {"A", "B", "A", "B", "A"};
+        int[] lengths = {3, 2, -1, 1, 2};
+        double[][] pnl = new double[books.length][];
+        String[] ids = new String[books.length];
+        for (int i = 0; i < books.length; i++) {
+            ids[i] = "p" + i;
+            if (lengths[i] >= 0) {
+                pnl[i] = new double[lengths[i]];
+                for (int s = 0; s < lengths[i]; s++) {
+                    pnl[i][s] = (i + 1) * 0.1 + s * 100.3;
+                }
             }
         }
-        return out;
+        return new Data(ids, books, pnl);
     }
 
     @Test
     void leasedAndWrittenInputsSumTheSameAsJava() throws Exception {
+        Map<String, Long> lengths = sameEveryWay(small(), "A");
+        assertThat(lengths).as("the lengths of a book's rows added up, -1 included").isEqualTo(Map.of("A", 4L, "B", 3L));
+    }
+
+    /**
+     * The same over the Banking P&L vectors at 10,000 positions (their book is the desk). {@code DRISHTI_PNL_VECTORS} names the folder of the
+     * date's {@code .jsonl.gz} files: the benchmark generator of the banking repository with {@code --kinds pnl-vector --positions 10000
+     * --dates <one> --desks 5}, its tar unpacked. Run before the release tag: without the folder the test is reported as skipped.
+     */
+    @Test
+    void bankingPnlVectorsAtTenThousandPositions() throws Exception {
+        String folder = System.getenv("DRISHTI_PNL_VECTORS");
+        assumeTrue(folder != null && !folder.isBlank(), "DRISHTI_PNL_VECTORS is not set");
+        Data data = banking(Path.of(folder));
+        assertThat(data.ids()).hasSizeGreaterThanOrEqualTo(10_000);
+        sameEveryWay(data, data.books()[0]);
+    }
+
+    private static Data banking(Path folder) throws IOException {
+        List<String> ids = new ArrayList<>();
+        List<String> books = new ArrayList<>();
+        List<double[]> pnl = new ArrayList<>();
+        ObjectMapper json = new ObjectMapper();
+        List<Path> files;
+        try (var walk = Files.walk(folder)) {
+            files = walk.filter(p -> p.getFileName().toString().endsWith(".jsonl.gz")).sorted().toList();
+        }
+        for (Path f : files) {
+            try (var in = new BufferedReader(new InputStreamReader(new GZIPInputStream(Files.newInputStream(f)), StandardCharsets.UTF_8))) {
+                for (String line = in.readLine(); line != null; line = in.readLine()) {
+                    JsonNode row = json.readTree(line);
+                    ids.add(row.get("VECTOR_ID").asText());
+                    books.add(row.get("DESK").asText());
+                    JsonNode v = row.get("PNL");
+                    double[] values = new double[v.size()];
+                    for (int i = 0; i < values.length; i++) {
+                        values[i] = v.get(i).asDouble();
+                    }
+                    pnl.add(values);
+                }
+            }
+        }
+        return new Data(ids.toArray(String[]::new), books.toArray(String[]::new), pnl.toArray(double[][]::new));
+    }
+
+    /** Written, read in place, and written for a caller limited to {@code book}: each equals Java's sum of the host's own rows. */
+    private Map<String, Long> sameEveryWay(Data data, String book) throws Exception {
         Path hot = dir.resolve("paths.arrow");
-        writeHot(hot);
+        writeHot(hot, data);
         AtomicInteger released = new AtomicInteger();
-        Set<String> all = Set.of("A", "B");
 
-        Result written = ask("files", rows(null), dir.resolve("w"));
-        Result leased = ask("mapped", offering(rows(null), hot, released), dir.resolve("l"));
-        Result ruled = ask("mapped", rows(new Filter.Eq("BOOK", "A")), dir.resolve("r"));
+        Result written = ask("files", rows(data, null), dir.resolve("w"));
+        Result leased = ask("mapped", offering(rows(data, null), hot, released), dir.resolve("l"));
+        Result ruled = ask("mapped", rows(data, new Filter.Eq("BOOK", book)), dir.resolve("r"));
 
-        assertThat(written.sums()).isEqualTo(javaSum(all));
-        assertThat(leased.sums()).isEqualTo(javaSum(all));
-        assertThat(ruled.sums()).isEqualTo(javaSum(Set.of("A")));
+        Map<String, Double> all = javaSum(rows(data, null));
+        Map<String, Double> mine = javaSum(rows(data, new Filter.Eq("BOOK", book)));
+        assertThat(mine).isNotEmpty().hasSizeLessThan(all.size());
+        assertThat(written.sums()).isEqualTo(all);
+        assertThat(leased.sums()).isEqualTo(all);
+        assertThat(ruled.sums()).isEqualTo(mine);
+        assertThat(leased.lengths()).isEqualTo(written.lengths());
+        assertThat(ruled.lengths()).isEqualTo(Map.of(book, written.lengths().get(book)));
         assertThat(written.leased()).containsExactly(0L);
         assertThat(leased.leased()).as("the worker was given a lease").containsExactly(1L);
         assertThat(ruled.leased()).as("no lease for a caller with a row rule").containsExactly(0L);
         assertThat(released).as("the hold is let go with the request").hasValue(1);
+        return written.lengths();
     }
 
-    private record Result(Map<String, Double> sums, Set<Long> leased) {}
-
-    private static Inputs rows(Filter viewer) {
-        List<Map<String, Object>> rows = new ArrayList<>();
-        for (int i = 0; i < IDS.length; i++) {
-            List<Double> v = new ArrayList<>();
-            for (int s = 0; s < WIDTH; s++) {
-                v.add(pnl(i, s));
+    /** Java's sum per book and scenario over the rows the host gives this caller. */
+    private static Map<String, Double> javaSum(Inputs inputs) throws EngineException {
+        Map<String, double[]> sums = new TreeMap<>();
+        Map<String, Integer> widths = new TreeMap<>();
+        int[] width = {0};
+        inputs.table("paths").vectors(new VectorScan("PNL", List.of("BOOK"), Filter.ALL), (id, values, length, texts) -> {
+            width[0] = Math.max(width[0], length);
+            double[] sum = sums.computeIfAbsent(texts[0], b -> new double[16]);
+            if (length > sum.length) {
+                sum = Arrays.copyOf(sum, length);
+                sums.put(texts[0], sum);
             }
-            rows.add(Map.of("ID", IDS[i], "BOOK", BOOKS[i], "PNL", v));
+            for (int s = 0; s < length; s++) {
+                sum[s] += values[s];
+            }
+        });
+        Map<String, Double> out = new TreeMap<>();
+        sums.forEach((book, sum) -> {
+            for (int s = 0; s < width[0]; s++) {
+                out.put(book + "/" + s, s < sum.length ? sum[s] : 0.0);
+            }
+        });
+        return out;
+    }
+
+    private static Inputs rows(Data data, Filter viewer) {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (int i = 0; i < data.ids().length; i++) {
+            Map<String, Object> row = new LinkedHashMap<>(Map.of("ID", data.ids()[i], "BOOK", data.books()[i]));
+            if (data.pnl()[i] != null) {
+                row.put("PNL", Arrays.stream(data.pnl()[i]).boxed().toList());
+            }
+            rows.add(row);
         }
         RowInputs.Delivery d = new RowInputs.Delivery(0, RowInputs.Order.NATURAL, 0, viewer == null ? Map.of() : Map.of("paths", viewer), true);
         return new RowInputs(new PathsEngine().descriptor(), Map.of("paths", rows), Map.of(), d, new RowInputs.Recorder(), null);
@@ -226,12 +317,14 @@ class WorkerSessionInputsTest {
                 Answer a = session.ask(new Request("r1", List.of("paths"), new TreeMap<>(), null, "ann", 0, RequestClass.INTERACTIVE), control());
                 Table t = a.table("paths");
                 Map<String, Double> sums = new TreeMap<>();
+                Map<String, Long> lengths = new TreeMap<>();
                 Set<Long> leased = new java.util.TreeSet<>();
                 for (int i = 0; i < t.rows(); i++) {
                     sums.put(t.texts("BOOK")[i] + "/" + t.integers("SCENARIO")[i], t.numbers("SUM")[i]);
+                    lengths.put(t.texts("BOOK")[i], t.integers("LENGTHS")[i]);
                     leased.add(t.integers("LEASED")[i]);
                 }
-                return new Result(sums, leased);
+                return new Result(sums, lengths, leased);
             } finally {
                 engine.shutdown();
             }
@@ -267,29 +360,36 @@ class WorkerSessionInputsTest {
     }
 
     /** A file in the hot memory's form: {@code $id}, {@code t:} texts, {@code v:} vectors and their {@code l:} lengths. */
-    private static void writeHot(Path file) throws IOException {
+    private static void writeHot(Path file, Data data) throws IOException {
+        int width = data.width();
+        int rows = data.ids().length;
         try (BufferAllocator allocator = new RootAllocator();
                 VarCharVector id = new VarCharVector("$id", allocator);
                 VarCharVector book = new VarCharVector("t:BOOK", allocator);
-                FixedSizeListVector pnl = FixedSizeListVector.empty("v:PNL", WIDTH, allocator);
+                FixedSizeListVector pnl = FixedSizeListVector.empty("v:PNL", width, allocator);
                 IntVector length = new IntVector("l:PNL", allocator)) {
             Float8Vector values = (Float8Vector) pnl.addOrGetVector(FieldType.nullable(new ArrowType.FloatingPoint(FloatingPointPrecision.DOUBLE))).getVector();
             id.allocateNew();
             book.allocateNew();
             pnl.allocateNew();
-            length.allocateNew(IDS.length);
-            for (int i = 0; i < IDS.length; i++) {
-                id.setSafe(i, IDS[i].getBytes(StandardCharsets.UTF_8));
-                book.setSafe(i, BOOKS[i].getBytes(StandardCharsets.UTF_8));
-                pnl.setNotNull(i);
-                for (int s = 0; s < WIDTH; s++) {
-                    values.setSafe(i * WIDTH + s, pnl(i, s));
+            length.allocateNew(rows);
+            for (int i = 0; i < rows; i++) {
+                double[] v = data.pnl()[i];
+                id.setSafe(i, data.ids()[i].getBytes(StandardCharsets.UTF_8));
+                book.setSafe(i, data.books()[i].getBytes(StandardCharsets.UTF_8));
+                if (v == null) {
+                    pnl.setNull(i);
+                } else {
+                    pnl.setNotNull(i);
                 }
-                length.setSafe(i, WIDTH);
+                for (int s = 0; s < width; s++) {                            // padded with zeros to the widest, as the host builds it
+                    values.setSafe(i * width + s, v != null && s < v.length ? v[s] : 0.0);
+                }
+                length.setSafe(i, v == null ? -1 : v.length);
             }
-            values.setValueCount(IDS.length * WIDTH);
+            values.setValueCount(rows * width);
             List<FieldVector> all = List.of(id, book, pnl, length);
-            all.forEach(v -> v.setValueCount(IDS.length));
+            all.forEach(v -> v.setValueCount(rows));
             try (VectorSchemaRoot root = new VectorSchemaRoot(all);
                     FileChannel out = FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
                     ArrowFileWriter writer = new ArrowFileWriter(root, null, out)) {

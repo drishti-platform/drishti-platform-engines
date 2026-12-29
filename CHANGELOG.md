@@ -3,6 +3,8 @@
 
 ## 0.6.0 (unreleased)
 
+- **The business date of a file read in place.** The host supplies the dated-by column of a one-date file as a constant of the lease; the worker
+  SDK reads it as any other column.
 - **Inputs of one request: holds and limits.** A request that is interrupted or fails while its inputs are read waits for the reads it
   started and lets go of every hold on the host's files; `max-input-mb` is checked against the total of inputs read at the same time, and a
   read made again is counted once.

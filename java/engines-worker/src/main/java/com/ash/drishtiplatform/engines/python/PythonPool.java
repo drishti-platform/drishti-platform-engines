@@ -256,6 +256,7 @@ public final class PythonPool implements AutoCloseable {
         m.put("inputs", r.inputs());
         if (!r.mapped().isEmpty()) {
             m.put("mapped", r.mapped());                        // the worker opens each file, checks it is the one seen here, and hides its path
+            System.getLogger(PythonPool.class.getName()).log(System.Logger.Level.DEBUG, "leases sent to the worker: {0}", r.mapped().keySet());
         }
         m.put("maxInputRows", settings.maxInputRows());
         if (r.cpuSeconds() > 0) {

@@ -70,6 +70,9 @@ public final class Leases {
         l.put("mtime_ns", t.getEpochSecond() * 1_000_000_000L + t.getNano());
         if (!input.fields().isEmpty()) {
             l.put("fields", input.fields());
+            if (!input.constants().isEmpty()) {
+                l.put("constants", input.constants());
+            }
         }
         return l;
     }

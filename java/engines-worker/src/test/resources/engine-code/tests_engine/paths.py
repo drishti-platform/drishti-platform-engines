@@ -27,6 +27,7 @@ class Paths(Engine):
         leased = int(inputs.is_mapped("paths"))
         rows = []
         for book in sorted(set(books)):
-            path = vectors.sum([i for i, b in enumerate(books) if b == book])
-            rows.extend({"BOOK": book, "SCENARIO": s, "SUM": float(v), "LEASED": leased} for s, v in enumerate(path))
+            mine = [i for i, b in enumerate(books) if b == book]
+            path, lengths = vectors.sum(mine), int(sum(vectors.lengths()[mine]))
+            rows.extend({"BOOK": book, "SCENARIO": s, "SUM": float(v), "LENGTHS": lengths, "LEASED": leased} for s, v in enumerate(path))
         return Result(rows=rows)
