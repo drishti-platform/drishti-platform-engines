@@ -92,17 +92,19 @@ class Inputs:
     descriptor, both made by the worker before its sandbox closed). A mapped input has no path here, ever: the function reaches the bytes
     through the descriptor only."""
 
-    def __init__(self, scratch: str, files: dict[str, str], mapped: dict | None = None, fds: dict | None = None):
+    def __init__(self, scratch: str, files: dict[str, str], mapped: dict | None = None, fds: dict | None = None,
+                 max_rows: int | None = None):
         self._scratch = scratch
         self._files = dict(files)
         self._mapped = dict(mapped or {})
         self._fds = fds if fds is not None else {}      # the caller's dict: close() empties it, so the caller closes only what is left
-        self._maps: dict = {}                                   # name -> (mmap, whole table of the file)
+        self._max_rows = max_rows                              # the pool's max-input-rows, which bounds Columns.records()
+        self._maps: dict = {}                                   # name -> whole table of the file
         self._open: list = []
 
     def names(self) -> list[str]:
         """The inputs' names, sorted."""
-        return sorted(set(self._files) | set(self._mapped))
+        return sorted(set(self._files) | {n for n in self._mapped if "#" not in n})
 
     def path(self, name: str) -> str:
         """The table file of input ``name``; a :class:`ComputeError` naming the inputs there are when it has none, or when the input is mapped."""
@@ -130,21 +132,135 @@ class Inputs:
         self._open.append(t)
         return t
 
+    def columns(self, name: str) -> "columns.Columns":
+        """The input as :class:`~drishti_engine_python.columns.Columns`: the SDK's one columnar reader, the same over a written file and a
+        leased one (column names are always the declared ones)."""
+        from .columns import Columns
+        if name in self._mapped:
+            leased = bool(self._lease(name).get("fields"))
+            return Columns(self.table(name), self._max_rows, name, nan_empty=leased)
+        return Columns(self.table(name), self._max_rows, name)
+
+    def vectors(self, name: str, column: str) -> "columns.Vectors":
+        """The vector column ``column`` of input ``name`` as :class:`~drishti_engine_python.columns.Vectors`: the matrix file the host wrote,
+        the ``v:`` buffer of a leased file, or a list column of the table file."""
+        key = name + "#vector"
+        if key in self._mapped:
+            return self._matrix_vectors(name, column, key)
+        if name in self._mapped and self._mapped[name].get("fields"):
+            return self._leased_vectors(name, column)
+        return self._listed_vectors(name, column)
+
+    def _matrix_vectors(self, name: str, column: str, key: str):
+        from .columns import Vectors
+        pa = frames.pa
+        lease = self._lease(key)
+        if lease.get("vector") != column:
+            raise ComputeError(f"input '{name}' has no vector column '{column}' (vector column: {lease.get('vector')})")
+        rows, width = int(lease.get("rows", 0)), int(lease.get("width", 0))
+        values = None
+        if rows:
+            values = self.mapped(key, whole=False).column("VALUES").chunk(0).values
+        lengths = self._int32_file(lease["lengths"], rows, f"the row lengths of input '{name}'")
+        id_column = lease.get("idColumn")
+
+        def ids():
+            if not id_column:
+                raise ComputeError(f"input '{name}' has no key column to give the row ids")
+            return self.columns(name).texts(id_column)
+
+        return Vectors(values, rows, width, lengths, ids, name)
+
+    def _leased_vectors(self, name: str, column: str):
+        from .columns import Vectors
+        pa = frames.pa
+        lease = self._lease(name)
+        field = (lease.get("fields") or {}).get(column, "")
+        if not field.startswith("v:"):
+            raise ComputeError(f"input '{name}' has no vector column '{column}'")
+        t = self._file_table(name)
+        lists, lengths, ids = t.column(field), t.column("l:" + field[2:]), t.column("$id")
+        lo, hi = lease.get("from", -1), lease.get("to", -1)
+        if lo is not None and lo >= 0:
+            lists, lengths, ids = (x.slice(lo, hi - lo) for x in (lists, lengths, ids))
+        idx = self.rows(name)
+        if idx is not None:                                    # a row index copies the chosen rows only
+            lists, lengths, ids = (x.take(idx) for x in (lists, lengths, ids))
+        arr = lists.chunk(0) if lists.num_chunks == 1 else lists.combine_chunks()
+        width = arr.type.list_size
+        values = arr.values.slice(arr.offset * width, len(arr) * width)     # .values keeps the slots of missing rows, flatten() drops them
+        length_array = lengths.chunk(0) if lengths.num_chunks == 1 else lengths.combine_chunks()
+        return Vectors(values if len(arr) else None, len(arr), width, length_array, ids.to_pylist, name)
+
+    def _listed_vectors(self, name: str, column: str):
+        from .columns import Vectors
+        pa = frames.pa
+        t = self.table(name)
+        if column not in t.column_names or not pa.types.is_fixed_size_list(t.column(column).type):
+            raise ComputeError(f"input '{name}' has no vector column '{column}'")
+        col = t.column(column)
+        arr = col.chunk(0) if col.num_chunks == 1 else col.combine_chunks()
+        width = arr.type.list_size
+        values = arr.values.slice(arr.offset * width, len(arr) * width)
+        if arr.null_count:                                     # a missing row reads as zeros, as the host's matrix does
+            values = values.fill_null(0.0)
+        lengths = pa.array([-1 if not v else width for v in arr.is_valid().to_pylist()], pa.int32())
+
+        def ids():
+            raise ComputeError(f"the table file of input '{name}' names no row ids")
+
+        return Vectors(values if len(arr) else None, len(arr), width, lengths, ids, name)
+
+    def _int32_file(self, rel: str, rows: int, what: str):
+        """A little-endian int32 file under the scratch folder, as an array of ``rows`` values."""
+        pa = frames.pa
+        with open(os.path.join(self._scratch, rel), "rb") as f:
+            raw = f.read()
+        if len(raw) != rows * 4:
+            raise ComputeError(f"{what} are {len(raw)} bytes, not {rows} numbers")
+        if sys.byteorder != "little":
+            raise ComputeError(f"{what} are little-endian int32 and this machine is not")
+        return pa.Array.from_buffers(pa.int32(), rows, [None, pa.py_buffer(raw)])
+
     def mapped(self, name: str, whole: bool = True) -> "frames.pa.Table":
         """The mapped table of input ``name`` without its row index: the file's rows, or the leased row range. ``whole`` (the default) is the
         function's own call: it is refused when the viewer's row rule cut the rows (``"whole": false``: the whole table is not handed over)."""
         lease = self._lease(name)
         if whole and lease.get("whole") is False:
             raise ComputeError(f"input {name} is this viewer's row subset; the whole table is not handed over")
-        if name not in self._maps:
-            self._maps[name] = self._map(name, lease)
-        t = self._maps[name]
+        t = self._file_table(name)
+        fields = lease.get("fields")
+        if fields:
+            t = self._named(t, fields, lease.get("types") or {})
         lo, hi = lease.get("from", -1), lease.get("to", -1)
         if lo is not None and lo >= 0:
             if hi < lo or hi > t.num_rows:
                 raise ComputeError(f"the row range {lo}..{hi} of input '{name}' passes its {t.num_rows} rows")
             t = t.slice(lo, hi - lo)
         return t
+
+    def _file_table(self, name: str):
+        """The whole table of the leased file, under the file's own field names; mapped once."""
+        if name not in self._maps:
+            self._maps[name] = self._map(name, self._lease(name))
+        return self._maps[name]
+
+    @staticmethod
+    def _named(t, fields: dict, types: dict):
+        """The file's fields under the declared column names (no copy); an integer or boolean column the file holds as numbers is cast."""
+        pa = frames.pa
+        import pyarrow.compute as pc  # noqa: WPS433
+        names, cols = [], []
+        for column, field in fields.items():
+            col = t.column(field)
+            want = types.get(column)
+            if want in ("integer", "boolean") and pa.types.is_floating(col.type):
+                col = pc.if_else(pc.is_nan(col), pa.scalar(None, col.type), col).cast(pa.int64())
+                if want == "boolean":
+                    col = col.cast(pa.bool_())
+            names.append(column)
+            cols.append(col)
+        return pa.table(cols, names=names)
 
     def rows(self, name: str) -> "frames.pa.Array | None":
         """The row index of a mapped input as an int32 array (``take`` the table with it), or None when the whole table (or its range) is read."""
@@ -173,18 +289,21 @@ class Inputs:
         fd = self._fds.get(name)
         if fd is None:
             raise ComputeError(f"the mapped input '{name}' was not opened")
+        if os.fstat(fd).st_size == 0:
+            raise ComputeError(f"the leased file of input '{name}' is empty")
         mm = mmap.mmap(fd, 0, access=mmap.ACCESS_READ)
         self._open.append(mm)
         buf = pa.py_buffer(mm)
         kind = lease.get("kind")
         if kind == "ARROW_FILE":
             return frames.open_file_buffer(buf)
-        if kind == "MATRIX_FLOAT64":
+        if kind in ("MATRIX_FLOAT64", "MATRIX_FLOAT32"):
+            item, scalar = (8, pa.float64()) if kind == "MATRIX_FLOAT64" else (4, pa.float32())
             offset, rows, width = int(lease.get("offset", 0)), int(lease.get("rows", 0)), int(lease.get("width", 0))
-            if offset < 0 or rows < 0 or width < 1 or offset + rows * width * 8 > len(mm):
+            if offset < 0 or rows < 0 or width < 1 or offset + rows * width * item > len(mm):
                 raise ComputeError(f"the matrix of input '{name}' ({rows} rows of {width} numbers from byte {offset}) does not fit its "
                                    f"file of {len(mm)} bytes")
-            values = pa.Array.from_buffers(pa.float64(), rows * width, [None, buf.slice(offset, rows * width * 8)])
+            values = pa.Array.from_buffers(scalar, rows * width, [None, buf.slice(offset, rows * width * item)])
             return pa.table({"VALUES": pa.FixedSizeListArray.from_arrays(values, width)})
         raise ComputeError(f"the mapped input '{name}' is of kind '{kind}', which this worker does not know")
 

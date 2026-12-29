@@ -67,6 +67,11 @@ public class WorkerEngine extends EngineBase {
     public static final String CODE_RESOURCES = "engine-code/";
     /** The option that lists the Data Protocol type of an input's non-text columns, {@code INPUT.COLUMN:type} each. */
     public static final String COLUMN_TYPES = "column-types";
+    /**
+     * The option by which a descriptor says how its class reads its inputs: {@code files} (the default: table files the host writes) or
+     * {@code mapped} (it reads through the SDK's columns and vectors, so it may be handed the host's own file when the caller sees all of it).
+     */
+    public static final String WORKER_INPUTS = "worker-inputs";
 
     private static final java.util.concurrent.atomic.AtomicLong PROBES = new java.util.concurrent.atomic.AtomicLong();
 
@@ -77,6 +82,7 @@ public class WorkerEngine extends EngineBase {
     private volatile Map<String, PoolSettings> settings = Map.of();
     private volatile Map<String, PythonPool> pools = Map.of();
     private volatile Map<String, String> columnTypes = Map.of();
+    private volatile boolean mappedInputs;
     private volatile Path scratch;
     private volatile List<String> codePath = List.of();
     private volatile Workers workers = Workers.NONE;
@@ -159,6 +165,7 @@ public class WorkerEngine extends EngineBase {
             all.put(DEFAULT, base);
             all.putAll(PoolSettings.pools(o.all().get("pools"), base, kind));
             this.columnTypes = columnTypes(o.all().get(COLUMN_TYPES));
+            this.mappedInputs = mappedInputs(o.all().get(WORKER_INPUTS));
         } catch (IllegalArgumentException e) {
             throw new EngineException(Codes.REQUEST, Kind.REFUSED, "the options of " + descriptor().id() + " do not make a pool: " + e.getMessage());
         }
@@ -312,7 +319,7 @@ public class WorkerEngine extends EngineBase {
         if (p == null) {
             throw new EngineException("ENG-5020", Kind.REFUSED, "the " + word() + " engine has no pool; no session opens");
         }
-        return new WorkerSession(context(), descriptor(), p, entry, snapshot, inputs, meter(), columnTypes);
+        return new WorkerSession(context(), descriptor(), p, entry, snapshot, inputs, meter(), columnTypes, mappedInputs);
     }
 
     @Override
@@ -359,6 +366,16 @@ public class WorkerEngine extends EngineBase {
         TreeMap<String, Object> all = new TreeMap<>(PoolSettings.optionDefaults());
         all.putAll(given.all());
         return () -> all;
+    }
+
+    private static boolean mappedInputs(Object v) {
+        if (v == null || "files".equals(v)) {
+            return false;
+        }
+        if ("mapped".equals(v)) {
+            return true;
+        }
+        throw new IllegalArgumentException(WORKER_INPUTS + " is files or mapped, not '" + v + "'");
     }
 
     private static Map<String, String> columnTypes(Object v) {

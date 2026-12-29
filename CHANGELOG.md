@@ -3,6 +3,14 @@
 
 ## 0.6.0 (unreleased)
 
+- **One columnar reader for Python engines.** `inputs.columns(name)` and `inputs.vectors(name, column)` of the worker package read the input as
+  columns and matrices, the same over a written file and over the host's own file, copying only the rows a filter or `records()` keeps.
+- **A module engine can read a hot date in place.** An engine whose descriptor sets `worker-inputs: mapped` is handed the host's own file when the
+  date is hot and the caller sees all of it; otherwise a written copy of the caller's rows, as before.
+- **Inputs are prepared once a request.** Outputs that read the same input share one written copy, inputs are read at the same time (at most four),
+  and a vector column is written as a matrix file, never held in memory.
+- **A bound on written inputs.** The pool option `max-input-mb` (default 512) limits the bytes written for one request; over it the request is
+  refused in words.
 - **A worker engine without a JAR.** `SuppliedWorkerEngine` runs a worker class whose package the host supplies as checked bytes: no generated class, no
   JAR. The engines of a JAR work as before.
 - **A worker package left behind by a killed server is checked before it is used again.** The folder is named by the full digest, and it is written again

@@ -254,6 +254,10 @@ public final class PythonPool implements AutoCloseable {
         m.put("seed", r.seed());
         m.put("scratch", r.scratch().dir().toString());
         m.put("inputs", r.inputs());
+        if (!r.mapped().isEmpty()) {
+            m.put("mapped", r.mapped());                        // the worker opens each file, checks it is the one seen here, and hides its path
+        }
+        m.put("maxInputRows", settings.maxInputRows());
         if (r.cpuSeconds() > 0) {
             m.put("cpuSeconds", settings.cpuSeconds() > 0 ? Math.min(r.cpuSeconds(), settings.cpuSeconds()) : r.cpuSeconds());
         }

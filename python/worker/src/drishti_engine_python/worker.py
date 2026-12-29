@@ -139,7 +139,7 @@ class Worker:
                                roles=tuple(msg.get("roles") or ()), view_signature=msg.get("viewSignature", ""),
                                cls=msg.get("cls", "interactive"), seed=int(msg.get("seed") or 0), scratch=scratch,
                                chunk=msg.get("chunk"))
-        inputs = contract.Inputs(scratch, msg.get("inputs") or {}, mapped, fds)
+        inputs = contract.Inputs(scratch, msg.get("inputs") or {}, mapped, fds, msg.get("maxInputRows"))
 
         def report(d):
             done, of = d.get("done"), d.get("of")

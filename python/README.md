@@ -185,6 +185,27 @@ worker's standard error is logged under the worker's name.
 
 The worker flag is `--functions FILE` (the manifest the host wrote); its ready words gain `functions=<on>/<declared>`.
 
+## Reading inputs
+
+An engine reads its inputs with one reader of the SDK, whatever the host handed over:
+
+```python
+cols = inputs.columns("cva-sensitivities")          # the declared columns, in file order
+cols.where("business_date", [as_of, None])          # the matching rows (copies the kept rows only; None keeps empty cells)
+cols.arrow("SENSITIVITY"); cols.numpy("SENSITIVITY")  # zero-copy views; a column with empty cells needs empty=
+cols.texts("RISK_CLASS"); cols.codes("RISK_CLASS")  # texts, or int32 codes with the distinct values
+cols.dicts(); cols.records(["A", "B"])              # rows, for small tables: refused above max-input-rows
+
+vec = inputs.vectors("pnl-vector", "PNL")           # vec.numpy() is rows x width; vec.lengths(), vec.ids(), vec.sum(rows=None)
+```
+
+`inputs.path` and `inputs.table` are unchanged. A descriptor that sets the option `worker-inputs: mapped` says its class reads through `columns` and
+`vectors` (never `path`), and may then be handed the host's own file for a hot date, when the caller sees every row and field of the data; an empty
+number reads as empty either way. Written inputs of one request are bounded by the pool option `max-input-mb`; a file read in place is not.
+
+**Limitation:** a file read in place holds one date; an input declared `per: []` is read in place only while its data holds one date. A row's vector
+is written as float64.
+
 ## The frame engine (Polars)
 
 `drishti_engine_python.frame:PolarsFrameEngine` (kind `frame`) runs a plan of the frame contract of Drishti Math (plan format version 1, `docs/FRAME-CONTRACT.md` in drishti-math) in Polars.
