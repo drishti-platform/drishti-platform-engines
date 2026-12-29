@@ -287,13 +287,19 @@ class WorkerSessionInputsTest {
                     }
 
                     @Override
-                    public void scan(Scan scan, BatchSink sink) {
-                        throw new AssertionError("a leased input is not scanned");
+                    public void scan(Scan scan, BatchSink sink) throws EngineException {
+                        if (files.size() == 1) {
+                            throw new AssertionError("a leased input is not scanned");
+                        }
+                        t.scan(scan, sink);                                    // several dates with a vector: the worker writes them
                     }
 
                     @Override
-                    public void vectors(VectorScan scan, VectorSink sink) {
-                        throw new AssertionError("a leased input is not read");
+                    public void vectors(VectorScan scan, VectorSink sink) throws EngineException {
+                        if (files.size() == 1) {
+                            throw new AssertionError("a leased input is not read");
+                        }
+                        t.vectors(scan, sink);
                     }
 
                     @Override
