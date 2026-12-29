@@ -49,7 +49,7 @@
       </plugin>
       <plugin>
         <artifactId>maven-jar-plugin</artifactId>
-        <configuration><archive><manifestEntries><Engine-Api>0.1.3</Engine-Api></manifestEntries></archive></configuration>
+        <configuration><archive><manifestEntries><Engine-Api>0.1.12</Engine-Api></manifestEntries></archive></configuration>
         <executions>
           <!-- the worker package alone (resources only, no class): what a host that links the package reads from its class path; the plain JAR still carries it for the engine's own host -->
           <execution>

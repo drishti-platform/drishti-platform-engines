@@ -3,6 +3,8 @@
 
 ## 0.7.0 (unreleased)
 
+- **The Python engine and the worker say engine API 0.1.12.** Both read leased host files and answer data quality findings, so their
+  descriptors and JAR manifests name 0.1.12 and a host before 0.1.12 refuses them; the Java engines still say 0.1.3.
 - **A worker engine reports data quality findings.** A worker's answer may carry `meta.findings`: a list of maps (`kind`, `date`, `rule`, `onFail`,
   `checked`, `failing`, `words`, `sampleKeys`). The shell gives them to the host as the answer's findings (engine API 0.1.12, `Answer.findings`), and
   Drishti keeps them as data quality results of the kind and date. A finding that is not a map, or names no kind or rule, is left out with a note. The
