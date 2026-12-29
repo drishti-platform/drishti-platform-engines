@@ -20,7 +20,7 @@ about: >-
   says which of the two it was given.
 publisher: { id: com.ash.drishtiplatform.engines, name: Drishti Engines }
 product: drishti-engines
-api: "0.1.3"
+api: "0.1.12"
 snapshot:
   dimensions: []
 inputs:
@@ -32,7 +32,7 @@ inputs:
     vector: PNL
     mode: request
 options:
-  worker-inputs: { type: enum, values: [ files, mapped ], default: files, label: "Worker inputs" }
+  worker-inputs: { type: enum, options: [ files, mapped ], default: files, label: "Worker inputs" }
   timeout-seconds: { type: int, default: 60, min: 1, unit: s, label: "Time budget" }
   memory-mb: { type: int, default: 2048, min: 0, unit: MB, label: "Memory per request" }
 outputs:

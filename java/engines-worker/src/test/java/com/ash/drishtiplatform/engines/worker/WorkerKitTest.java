@@ -61,7 +61,7 @@ class WorkerKitTest {
         java.util.Set<String> seen = new java.util.HashSet<>();
         try (OutputStream o = Files.newOutputStream(jar); JarOutputStream j = new JarOutputStream(o)) {
             add(j, "META-INF/services/com.ash.drishtiplatform.api.engine.Engine", "com.ash.drishtiplatform.engines.worker.TestsEngine\n".getBytes());
-            add(j, "META-INF/MANIFEST.MF", "Manifest-Version: 1.0\nEngine-Api: 0.1.3\n".getBytes());
+            add(j, "META-INF/MANIFEST.MF", "Manifest-Version: 1.0\nEngine-Api: 0.1.12\n".getBytes());
             Path classes = Path.of("target", "classes");
             tree(j, classes, "", seen);
             Path tests = Path.of("target", "test-classes");

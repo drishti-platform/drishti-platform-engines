@@ -20,7 +20,7 @@ about: >-
   conformance: a worker of another kind passes the same cases.
 publisher: { id: com.ash.drishtiplatform.engines, name: Drishti Engines }
 product: drishti-engines
-api: "0.1.3"
+api: "0.1.12"
 snapshot:
   dimensions: []
 inputs:
