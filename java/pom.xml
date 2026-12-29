@@ -36,12 +36,13 @@
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.build.outputTimestamp>2026-11-22T00:00:00Z</project.build.outputTimestamp>
-    <!-- the engine API and its kit: drishti-api 1.2.0 (engine API, host and kit) installed in the local repository; the engine API contract is 0.1.12
-         (engine.api.built): the worker answers data quality findings (Answer.findings), so a host before 0.1.12 refuses these engines -->
+    <!-- the engine API and its kit: drishti-api 1.2.0 (engine API, host and kit) installed in the local repository; the engine API contract the
+         JARs are built against (engine.api.built) is the one their descriptors name, 0.1.3; engines-worker says 0.1.12 (it answers data quality
+         findings and reads leased host files), so a host before 0.1.12 refuses the worker -->
     <engine.api.version>1.2.0</engine.api.version>
     <engine.kit.version>1.2.0</engine.kit.version>
     <arrow.version>20.0.0</arrow.version>
-    <engine.api.built>0.1.12</engine.api.built>
+    <engine.api.built>0.1.3</engine.api.built>
     <drishti.tools.version>1.3.0</drishti.tools.version>
     <!-- engine-analytics runs inside the framework's process: the EXACT versions the framework pins (its pom: drishti.rachana.version, duckdb.version, and
          the Spring Boot BOM's jackson and slf4j); a difference here is a difference in bits, so the two are changed together -->

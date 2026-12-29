@@ -27,6 +27,8 @@
   <properties>
     <automatic.module.name>com.ash.drishtiplatform.engines.worker</automatic.module.name>
     <argLine>--add-opens=java.base/java.nio=ALL-UNNAMED</argLine>
+    <!-- data quality findings (Answer.findings) and leased host files (MappedInput): engine API 0.1.12 -->
+    <engine.api.built>0.1.12</engine.api.built>
   </properties>
   <dependencies>
     <dependency><groupId>com.ash.drishtiplatform.api.engine</groupId><artifactId>engine-host</artifactId><version>${engine.kit.version}</version><scope>test</scope></dependency>
