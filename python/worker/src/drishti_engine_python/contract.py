@@ -172,52 +172,26 @@ class Inputs:
         return Vectors(values, rows, width, lengths, ids, name)
 
     def _leased_vectors(self, name: str, column: str):
-        """The ``v:`` buffer of the leased file; over several dates the files' matrices are put under one another in the worker (one copy,
-        zeros padding the narrower dates), so a sum adds the rows in the order the written matrix holds them."""
+        """The ``v:`` buffer of the leased file. An input of several files has no vector column: the host writes its matrix instead."""
         from .columns import Vectors
-        pa = frames.pa
-        pieces = [self._vector_piece(name, key, column) for key in self._parts(name)]
-        if len(pieces) == 1:
-            values, width, lengths, ids = pieces[0]
-            rows = len(lengths)
-            return Vectors(values if rows else None, rows, width, lengths, ids.to_pylist, name)
-        from .columns import _numpy
-        np = _numpy()
-        rows = sum(len(p[2]) for p in pieces)
-        width = max(p[1] for p in pieces)
-        out = np.zeros((rows, width), dtype=pieces[0][0].type.to_pandas_dtype())
-        at = 0
-        for values, w, lengths, _ in pieces:
-            n = len(lengths)
-            if n and w:
-                out[at:at + n, :w] = values.to_numpy(zero_copy_only=True).reshape(n, w)
-            at += n
-        lengths = pa.concat_arrays([p[2] for p in pieces])
-
-        def ids():
-            return [i for p in pieces for i in p[3].to_pylist()]
-
-        return Vectors(pa.array(out.reshape(-1)) if rows else None, rows, width, lengths, ids, name)
-
-    def _vector_piece(self, name: str, key: str, column: str):
-        """``(values, width, lengths, ids)`` of one leased file's vector column."""
-        lease = self._lease(key)
+        lease = self._lease(name)
         field = (lease.get("fields") or {}).get(column, "")
-        if not field.startswith("v:"):
+        if not field.startswith("v:") or len(self._parts(name)) > 1:
             raise ComputeError(f"input '{name}' has no vector column '{column}'")
-        t = self._file_table(key)
+        t = self._file_table(name)
         lists, lengths, ids = t.column(field), t.column("l:" + field[2:]), t.column("$id")
         lo, hi = lease.get("from", -1), lease.get("to", -1)
         if lo is not None and lo >= 0:
             lists, lengths, ids = (x.slice(lo, hi - lo) for x in (lists, lengths, ids))
-        idx = self.rows(key)
+        idx = self.rows(name)
         if idx is not None:                                    # a row index copies the chosen rows only
             lists, lengths, ids = (x.take(idx) for x in (lists, lengths, ids))
         arr = lists.chunk(0) if lists.num_chunks == 1 else lists.combine_chunks()
         width = arr.type.list_size
         values = arr.values.slice(arr.offset * width, len(arr) * width)    # .values keeps the slots of missing rows, flatten() drops them
         length_array = lengths.chunk(0) if lengths.num_chunks == 1 else lengths.combine_chunks()
-        return values, width, length_array, ids
+        rows = len(length_array)
+        return Vectors(values if rows else None, rows, width, length_array, ids.to_pylist, name)
 
     def _listed_vectors(self, name: str, column: str):
         from .columns import Vectors
@@ -264,8 +238,10 @@ class Inputs:
                     values = shared.setdefault(column, [])
                     if value not in values:
                         values.append(value)
-            return frames.pa.concat_tables([self._named(self._file_table(k), each["fields"], each.get("types") or {}, each.get("constants") or {}, shared)
-                                            for k, each in zip(keys, leases)])
+            return frames.pa.concat_tables([
+                self._named(self._file_table(k), {c: f for c, f in each["fields"].items() if not f.startswith("v:")},  # widths differ by date
+                            each.get("types") or {}, each.get("constants") or {}, shared)
+                for k, each in zip(keys, leases)])
         t = self._file_table(name)
         fields = lease.get("fields")
         if fields:

@@ -363,15 +363,13 @@ final class WorkerSession implements Session {
         try {
             List<MappedInput> files = new ArrayList<>(List.of(m));
             files.addAll(m.more());
-            long bytes = 0;
+            if (files.size() > 1 && m.fields().values().stream().anyMatch(v -> v.startsWith("v:"))) {
+                return null;                                          // the vectors of several dates are one matrix, written and mapped
+            }
             for (MappedInput f : files) {
                 if (!sameCarriers(name, columns, f.fields())) {
                     return null;                                      // a file holds a column as another kind of value: written instead
                 }
-                bytes += java.nio.file.Files.size(f.file());
-            }
-            if (files.size() > 1 && bytes > pool.settings().maxInputBytes()) {
-                return null;                                          // several dates together pass max-input-mb: the caller's rows are written
             }
             Map<String, String> typed = new LinkedHashMap<>();
             for (String c : columns) {

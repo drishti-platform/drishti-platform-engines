@@ -128,7 +128,7 @@ class WorkerSessionInputsTest {
 
     /** Three dates leased, one file each and of different widths, sum as the same rows written, to the bit. */
     @Test
-    void threeDatesLeasedSumAsWritten() throws Exception {
+    void threeDatesWithAVectorAreWrittenAndSumTheSame() throws Exception {
         Data data = small();
         List<Data> dates = List.of(data.slice(0, 2), data.slice(2, 4), data.slice(4, 5));
         List<Path> hot = new ArrayList<>();
@@ -141,7 +141,7 @@ class WorkerSessionInputsTest {
         Result leased = ask("mapped", offering(rows(data, null), hot, released), dir.resolve("l3"));
         assertThat(leased.sums()).isEqualTo(written.sums()).isEqualTo(javaSum(rows(data, null)));
         assertThat(leased.lengths()).isEqualTo(written.lengths());
-        assertThat(leased.leased()).containsExactly(1L);
+        assertThat(leased.leased()).as("the vectors of several dates are written, not read in place").containsExactly(0L);
         assertThat(released).as("every date's hold is let go").hasValue(3);
     }
 

@@ -203,8 +203,8 @@ vec = inputs.vectors("pnl-vector", "PNL")           # vec.numpy() is rows x widt
 `vectors` (never `path`), and may then be handed the host's own file for a hot date, when the caller sees every row and field of the data; an empty
 number reads as empty either way. Written inputs of one request are bounded by the pool option `max-input-mb`; a file read in place is not.
 
-**Limitation:** a file read in place holds one date; an input declared `per: []` is read in place only while its data holds one date. A row's vector
-is written as float64.
+An input declared `per: []` is read in place as one file a date when every date is hot; with a vector column and more than one date it is
+written instead, as one matrix. A row's vector is written as float64.
 
 ## The frame engine (Polars)
 

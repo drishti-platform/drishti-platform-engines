@@ -115,7 +115,7 @@ def test_a_column_the_host_supplies_reads_as_the_written_one(tmp_path):
 
 def test_three_dates_leased_read_as_the_written_rows(tmp_path):
     days = ["2026-01-01", "2026-01-02", "2026-01-03"]
-    leases, paths, ids, amounts, dates, matrix, lengths = {}, {}, [], [], [], [], []
+    leases, paths, ids, amounts, dates = {}, {}, [], [], []
     for n, (day, width) in enumerate(zip(days, (2, 3, 1))):        # the widths differ from date to date
         rows = [[10.0 * n + r + s / 7 for s in range(width)] for r in range(2)]
         t = pa.table({"$id": [f"{day}-a", f"{day}-b"], "n:AMOUNT": pa.array([n + 0.1, float("nan")]),
@@ -129,8 +129,6 @@ def test_three_dates_leased_read_as_the_written_rows(tmp_path):
         ids += [f"{day}-a", f"{day}-b"]
         amounts += [n + 0.1, None]
         dates += [day, day]
-        matrix += [row + [0.0] * (3 - width) for row in rows]
-        lengths += [width, width]
     leases["x"]["parts"] = 2
     inputs = _leased(tmp_path, paths, leases)
     assert inputs.names() == ["x"]
@@ -139,10 +137,9 @@ def test_three_dates_leased_read_as_the_written_rows(tmp_path):
     assert cols.where("business_date", days[1]).texts("ID") == ids[2:4]
     codes, values = cols.where("business_date", days[2]).codes("business_date")
     assert codes.tolist() == [0, 0] and values == [days[2]]
-    v = inputs.vectors("x", "PNL")
-    assert (v.rows, v.width) == (6, 3) and v.ids() == ids and v.lengths().tolist() == lengths
-    assert np.array_equal(v.numpy(), np.array(matrix))
-    assert np.array_equal(v.sum(), np.array(matrix).sum(axis=0))
+    assert inputs.table("x").column_names == ["ID", "AMOUNT", "business_date"]    # no v: field in a table of several files
+    with pytest.raises(ComputeError, match="no vector column 'PNL'"):
+        inputs.vectors("x", "PNL")
     inputs.close()
 
 

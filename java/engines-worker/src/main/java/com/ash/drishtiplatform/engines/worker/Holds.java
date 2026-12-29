@@ -53,7 +53,7 @@ final class Holds implements AutoCloseable {
             all = new ArrayList<>(held);
             held.clear();
         }
-        all.forEach(MappedInput::close);
+        MappedInput.closeAll(all);
     }
 
     /**
