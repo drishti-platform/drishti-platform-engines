@@ -134,7 +134,7 @@ Upgrade: take the i10a tags with `python clone_all.py --release i10a` and `build
 
 First release: five engines (capacity, indicators, genomics-workbench, query, python) on drishti-engine 0.1.3. Proven on the final pins: whole reactor `clean install` green with `PythonKitIT` passing, worker pytest green, repository guards green, and the engine-tck 0.1.3 CLI kit on the packaged python JAR (27 cases, 0 Arrow entries).
 
-* **Final fixes before the tag (Fable gate):** a request with no deadline (`Instant.MAX` or none) runs to the pool's `timeout-seconds` budget (it ran with none); the worker cuts record batches by bytes as well as rows (at most about 8 MB), so a wide frame never builds a batch over the host's limit; a transform result the host refuses (`ENG-7008` too big, `ENG-7007` memory busy) is explained in the python engine's words with the host's code.
+* **Final fixes before the tag (review gate):** a request with no deadline (`Instant.MAX` or none) runs to the pool's `timeout-seconds` budget (it ran with none); the worker cuts record batches by bytes as well as rows (at most about 8 MB), so a wide frame never builds a batch over the host's limit; a transform result the host refuses (`ENG-7008` too big, `ENG-7007` memory busy) is explained in the python engine's words with the host's code.
 
 * **ONE self-contained python engine JAR (lane W2b):** a Drishti host could not host the python engine (the descriptor's `worker:` line is never
   paired with a Java class, so "python" read as not installed; the pool JAR had no registration). Now `python/engine` (artifact
