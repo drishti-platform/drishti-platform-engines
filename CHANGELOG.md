@@ -3,6 +3,9 @@
 
 ## 0.6.0 (unreleased)
 
+- **Inputs of one request: holds and limits.** A request that is interrupted or fails while its inputs are read waits for the reads it
+  started and lets go of every hold on the host's files; `max-input-mb` is checked against the total of inputs read at the same time, and a
+  read made again is counted once.
 - **One columnar reader for Python engines.** `inputs.columns(name)` and `inputs.vectors(name, column)` of the worker package read the input as
   columns and matrices, the same over a written file and over the host's own file, copying only the rows a filter or `records()` keeps.
 - **A module engine can read a hot date in place.** An engine whose descriptor sets `worker-inputs: mapped` is handed the host's own file when the

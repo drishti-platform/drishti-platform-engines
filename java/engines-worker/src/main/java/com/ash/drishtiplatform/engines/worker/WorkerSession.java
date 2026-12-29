@@ -52,9 +52,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -127,14 +127,12 @@ final class WorkerSession implements Session {
         }
         long id = SEQ.incrementAndGet();
         try (Scratch scratch = Scratch.create(pool.scratchRoot(), request.id() + "." + id)) {
-            Map<String, Handed> handed = hand(List.copyOf(wanted), scratch, control);
-            try {
+            try (Holds holds = new Holds()) {                  // let go before the scratch folder goes
+                Map<String, Handed> handed = hand(List.copyOf(wanted), scratch, holds, control);
                 for (Map.Entry<String, Descriptor.Output> o : specs.entrySet()) {
                     control.check();
                     call(request, o.getKey(), o.getValue(), scratch, handed, tables, missing, notes, control);
                 }
-            } finally {
-                handed.values().forEach(Handed::release);
             }
         }
         Answer a = Answers.of(context, this, request, tables, missing);
@@ -220,20 +218,14 @@ final class WorkerSession implements Session {
      * One input as it is handed to every output that reads it: absent, lacking columns, or a written table file and its leases (the host's
      * own file read in place, or the matrix of the vector column).
      */
-    private record Handed(boolean absent, List<String> lack, String file, Map<String, Map<String, Object>> leases, MappedInput held) {
+    private record Handed(boolean absent, List<String> lack, String file, Map<String, Map<String, Object>> leases) {
 
         static Handed missing() {
-            return new Handed(true, List.of(), null, Map.of(), null);
+            return new Handed(true, List.of(), null, Map.of());
         }
 
         static Handed lacking(List<String> columns) {
-            return new Handed(false, columns, null, Map.of(), null);
-        }
-
-        void release() {
-            if (held != null) {
-                held.close();
-            }
+            return new Handed(false, columns, null, Map.of());
         }
     }
 
@@ -242,63 +234,57 @@ final class WorkerSession implements Session {
      * takes its share, so a busy host slows the reads and never stops them). A read the memory budget refuses while others run is made again
      * on its own: the budget is never made larger.
      */
-    private Map<String, Handed> hand(List<String> names, Scratch scratch, Control control) throws EngineException {
+    private Map<String, Handed> hand(List<String> names, Scratch scratch, Holds holds, Control control) throws EngineException {
         Map<String, Handed> out = new LinkedHashMap<>();
         AtomicLong written = new AtomicLong();
-        boolean ok = false;
-        try {
-            for (int from = 0; from < names.size(); from += AT_ONCE) {
-                control.check();
-                List<String> batch = names.subList(from, Math.min(from + AT_ONCE, names.size()));
-                List<FutureTask<Handed>> tasks = batch.stream().map(n -> new FutureTask<Handed>(() -> handOne(n, scratch, written, control))).toList();
-                for (int i = 1; i < tasks.size(); i++) {
-                    try {
-                        context.executor().execute(tasks.get(i));
-                    } catch (RejectedExecutionException e) {
-                        break;                                       // run below on this thread
+        for (int from = 0; from < names.size(); from += AT_ONCE) {
+            control.check();
+            List<String> batch = names.subList(from, Math.min(from + AT_ONCE, names.size()));
+            List<FutureTask<Handed>> tasks;
+            try {
+                tasks = Holds.readAll(context.executor(),
+                        batch.stream().<Callable<Handed>>map(n -> () -> handOne(n, scratch, written, holds, control)).toList());
+            } catch (InterruptedException e) {
+                throw interrupted();
+            }
+            Throwable failed = null;
+            List<Integer> again = new ArrayList<>();
+            for (int i = 0; i < tasks.size(); i++) {
+                try {
+                    out.put(batch.get(i), tasks.get(i).get());
+                } catch (ExecutionException e) {
+                    if (tasks.size() > 1 && e.getCause() instanceof EngineException x
+                            && ("ENG-5002".equals(x.code()) || "ENG-7007".equals(x.code()))) {
+                        again.add(i);
+                    } else if (failed == null) {
+                        failed = e.getCause();
                     }
-                }
-                Throwable failed = null;
-                List<Integer> again = new ArrayList<>();
-                for (int i = 0; i < tasks.size(); i++) {
-                    tasks.get(i).run();                              // nothing when another thread has it
-                    try {
-                        out.put(batch.get(i), tasks.get(i).get());
-                    } catch (ExecutionException e) {
-                        if (tasks.size() > 1 && e.getCause() instanceof EngineException x
-                                && ("ENG-5002".equals(x.code()) || "ENG-7007".equals(x.code()))) {
-                            again.add(i);
-                        } else if (failed == null) {
-                            failed = e.getCause();
-                        }
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        throw new EngineException("ENG-5010", Kind.CANCELLED, "the request was cancelled while its inputs were read");
-                    }
-                }
-                if (failed instanceof EngineException x) {
-                    throw x;
-                }
-                if (failed instanceof RuntimeException x) {
-                    throw x;
-                }
-                if (failed instanceof Error x) {
-                    throw x;
-                }
-                for (int i : again) {
-                    out.put(batch.get(i), handOne(batch.get(i), scratch, written, control));
+                } catch (InterruptedException e) {
+                    throw interrupted();
                 }
             }
-            ok = true;
-            return out;
-        } finally {
-            if (!ok) {
-                out.values().forEach(Handed::release);
+            if (failed instanceof EngineException x) {
+                throw x;
+            }
+            if (failed instanceof RuntimeException x) {
+                throw x;
+            }
+            if (failed instanceof Error x) {
+                throw x;
+            }
+            for (int i : again) {
+                out.put(batch.get(i), handOne(batch.get(i), scratch, written, holds, control));
             }
         }
+        return out;
     }
 
-    private Handed handOne(String name, Scratch scratch, AtomicLong written, Control control) throws EngineException {
+    private static EngineException interrupted() {
+        Thread.currentThread().interrupt();
+        return new EngineException("ENG-5010", Kind.CANCELLED, "the request was cancelled while its inputs were read");
+    }
+
+    private Handed handOne(String name, Scratch scratch, AtomicLong written, Holds holds, Control control) throws EngineException {
         Descriptor.Input in = descriptor.inputs().get(name);
         InputTable table = inputs.table(name);
         String vector = in.vector();
@@ -307,7 +293,7 @@ final class WorkerSession implements Session {
             if (vector != null && !all.contains(vector)) {
                 all.add(vector);
             }
-            Handed leased = lease(name, table, all);
+            Handed leased = lease(name, table, all, holds);
             if (leased != null) {
                 return leased;                                       // nothing read, nothing copied, nothing written
             }
@@ -322,6 +308,7 @@ final class WorkerSession implements Session {
         PoolSettings s = pool.settings();
         List<String> scalars = in.columns().stream().filter(c -> !c.equals(vector)).toList();
         String file = null;
+        long bytes = 0;                                              // counted in the request's total only when the whole input is written
         try {
             if (!scalars.isEmpty()) {
                 List<FrameFiles.Col> cols = new ArrayList<>();
@@ -329,25 +316,27 @@ final class WorkerSession implements Session {
                     cols.add(new FrameFiles.Col(c, types.getOrDefault(name + "." + c, "string")));
                 }
                 TableFiles.Written w = FrameFiles.write(context.tableFiles(), table, cols, scratch.input(name), s.maxInputRows(), control);
-                if (written.addAndGet(w.bytes()) > s.maxInputBytes()) {
+                bytes = w.bytes();
+                if (written.get() + bytes > s.maxInputBytes()) {
                     throw MatrixFiles.tooBig(name, s.maxInputBytes());
                 }
                 file = Scratch.relative(name);
             }
             if (vector == null) {
-                return new Handed(false, List.of(), file, Map.of(), null);
+                count(written, bytes, name, s);
+                return new Handed(false, List.of(), file, Map.of());
             }
             Path matrix = scratch.dir().resolve("in").resolve(name + ".matrix");
             MatrixFiles.Matrix m = MatrixFiles.write(table, vector, matrix, scratch.dir().resolve("in").resolve(name + ".len"), s.maxInputRows(),
-                    s.maxInputBytes() - written.get(), control);
-            written.addAndGet(m.bytes());
+                    s.maxInputBytes() - written.get() - bytes, control);
+            count(written, bytes + m.bytes(), name, s);
             Map<String, Object> l = Leases.of(MappedInput.matrix(matrix, 0, m.rows(), m.width()));
             l.put("vector", vector);
             l.put("lengths", "in/" + name + ".len");
             if (in.key().size() == 1 && scalars.contains(in.key().get(0))) {
                 l.put("idColumn", in.key().get(0));
             }
-            return new Handed(false, List.of(), file, Map.of(name + "#vector", l), null);
+            return new Handed(false, List.of(), file, Map.of(name + "#vector", l));
         } catch (IllegalArgumentException e) {
             throw new EngineException(Codes.REQUEST, Kind.REFUSED, e.getMessage());
         } catch (java.io.IOException e) {
@@ -355,8 +344,16 @@ final class WorkerSession implements Session {
         }
     }
 
+    /** Adds one input's bytes to the request's total; over {@code max-input-mb} the request is refused (inputs read at once may pass alone). */
+    private static void count(AtomicLong written, long bytes, String name, PoolSettings s) throws EngineException {
+        if (written.addAndGet(bytes) > s.maxInputBytes()) {
+            written.addAndGet(-bytes);
+            throw MatrixFiles.tooBig(name, s.maxInputBytes());
+        }
+    }
+
     /** The host's own file of the input, when it may be handed over; null: write the caller's rows instead. */
-    private Handed lease(String name, InputTable table, List<String> columns) throws EngineException {
+    private Handed lease(String name, InputTable table, List<String> columns, Holds holds) throws EngineException {
         Optional<MappedInput> mapped = table.mapped(columns);
         if (mapped.isEmpty()) {
             return null;
@@ -377,7 +374,8 @@ final class WorkerSession implements Session {
             }
             l.put("types", typed);
             ok = true;
-            return new Handed(false, List.of(), null, Map.of(name, l), m);
+            LOG.log(System.Logger.Level.DEBUG, "input {0} is read in place", name);
+            return holds.keep(m) ? new Handed(false, List.of(), null, Map.of(name, l)) : Handed.missing();
         } catch (java.io.IOException e) {
             LOG.log(System.Logger.Level.WARNING, "the file of input {0} could not be leased ({1}); its rows are written instead", name, e.getMessage());
             return null;
