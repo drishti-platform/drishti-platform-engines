@@ -361,10 +361,18 @@ final class WorkerSession implements Session {
         MappedInput m = mapped.get();
         boolean ok = false;
         try {
-            if (!sameCarriers(name, columns, m.fields())) {
-                return null;                                          // the file holds a column as another kind of value: written instead
+            List<MappedInput> files = new ArrayList<>(List.of(m));
+            files.addAll(m.more());
+            long bytes = 0;
+            for (MappedInput f : files) {
+                if (!sameCarriers(name, columns, f.fields())) {
+                    return null;                                      // a file holds a column as another kind of value: written instead
+                }
+                bytes += java.nio.file.Files.size(f.file());
             }
-            Map<String, Object> l = Leases.of(m);
+            if (files.size() > 1 && bytes > pool.settings().maxInputBytes()) {
+                return null;                                          // several dates together pass max-input-mb: the caller's rows are written
+            }
             Map<String, String> typed = new LinkedHashMap<>();
             for (String c : columns) {
                 String type = types.get(name + "." + c);
@@ -372,10 +380,18 @@ final class WorkerSession implements Session {
                     typed.put(c, type);
                 }
             }
-            l.put("types", typed);
+            Map<String, Map<String, Object>> leases = new LinkedHashMap<>();
+            for (int i = 0; i < files.size(); i++) {
+                Map<String, Object> l = Leases.of(files.get(i));
+                l.put("types", typed);
+                if (i == 0 && files.size() > 1) {
+                    l.put("parts", files.size() - 1);                 // the further files are the leases name#1, name#2, ...
+                }
+                leases.put(i == 0 ? name : name + "#" + i, l);
+            }
             ok = true;
-            LOG.log(System.Logger.Level.DEBUG, "input {0} is read in place", name);
-            return holds.keep(m) ? new Handed(false, List.of(), null, Map.of(name, l)) : Handed.missing();
+            LOG.log(System.Logger.Level.DEBUG, "input {0} is read in place from {1} file(s)", name, files.size());
+            return holds.keep(m) ? new Handed(false, List.of(), null, leases) : Handed.missing();
         } catch (java.io.IOException e) {
             LOG.log(System.Logger.Level.WARNING, "the file of input {0} could not be leased ({1}); its rows are written instead", name, e.getMessage());
             return null;

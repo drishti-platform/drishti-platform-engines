@@ -91,6 +91,10 @@ class WorkerSessionInputsTest {
     /** The positions of one date: ids, their books, and each row's P&L vector (null: the row has none). */
     private record Data(String[] ids, String[] books, double[][] pnl) {
 
+        Data slice(int from, int to) {
+            return new Data(Arrays.copyOfRange(ids, from, to), Arrays.copyOfRange(books, from, to), Arrays.copyOfRange(pnl, from, to));
+        }
+
         int width() {
             return Arrays.stream(pnl).mapToInt(v -> v == null ? 0 : v.length).max().orElse(0);
         }
@@ -120,6 +124,25 @@ class WorkerSessionInputsTest {
     void leasedAndWrittenInputsSumTheSameAsJava() throws Exception {
         Map<String, Long> lengths = sameEveryWay(small(), "A");
         assertThat(lengths).as("the lengths of a book's rows added up, -1 included").isEqualTo(Map.of("A", 4L, "B", 3L));
+    }
+
+    /** Three dates leased, one file each and of different widths, sum as the same rows written, to the bit. */
+    @Test
+    void threeDatesLeasedSumAsWritten() throws Exception {
+        Data data = small();
+        List<Data> dates = List.of(data.slice(0, 2), data.slice(2, 4), data.slice(4, 5));
+        List<Path> hot = new ArrayList<>();
+        for (int i = 0; i < dates.size(); i++) {
+            hot.add(dir.resolve("paths-" + i + ".arrow"));
+            writeHot(hot.get(i), dates.get(i));
+        }
+        AtomicInteger released = new AtomicInteger();
+        Result written = ask("files", rows(data, null), dir.resolve("w3"));
+        Result leased = ask("mapped", offering(rows(data, null), hot, released), dir.resolve("l3"));
+        assertThat(leased.sums()).isEqualTo(written.sums()).isEqualTo(javaSum(rows(data, null)));
+        assertThat(leased.lengths()).isEqualTo(written.lengths());
+        assertThat(leased.leased()).containsExactly(1L);
+        assertThat(released).as("every date's hold is let go").hasValue(3);
     }
 
     /**
@@ -170,7 +193,7 @@ class WorkerSessionInputsTest {
         AtomicInteger released = new AtomicInteger();
 
         Result written = ask("files", rows(data, null), dir.resolve("w"));
-        Result leased = ask("mapped", offering(rows(data, null), hot, released), dir.resolve("l"));
+        Result leased = ask("mapped", offering(rows(data, null), List.of(hot), released), dir.resolve("l"));
         Result ruled = ask("mapped", rows(data, new Filter.Eq("BOOK", book)), dir.resolve("r"));
 
         Map<String, Double> all = javaSum(rows(data, null));
@@ -227,7 +250,7 @@ class WorkerSessionInputsTest {
     }
 
     /** The same inputs from a host that may hand over its file. */
-    private static Inputs offering(Inputs plain, Path file, AtomicInteger released) {
+    private static Inputs offering(Inputs plain, List<Path> files, AtomicInteger released) {
         return new Inputs() {
             @Override
             public Set<String> names() {
@@ -276,7 +299,8 @@ class WorkerSessionInputsTest {
                     @Override
                     public Optional<MappedInput> mapped(List<String> columns) {
                         Map<String, String> fields = new LinkedHashMap<>(Map.of("ID", "$id", "BOOK", "t:BOOK", "PNL", "v:PNL"));
-                        return Optional.of(MappedInput.held(file, fields, released::incrementAndGet));
+                        List<MappedInput> each = files.stream().map(f -> MappedInput.held(f, fields, released::incrementAndGet)).toList();
+                        return Optional.of(each.size() == 1 ? each.get(0) : MappedInput.several(each));
                     }
 
                     @Override

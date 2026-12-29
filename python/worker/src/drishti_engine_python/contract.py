@@ -172,25 +172,52 @@ class Inputs:
         return Vectors(values, rows, width, lengths, ids, name)
 
     def _leased_vectors(self, name: str, column: str):
+        """The ``v:`` buffer of the leased file; over several dates the files' matrices are put under one another in the worker (one copy,
+        zeros padding the narrower dates), so a sum adds the rows in the order the written matrix holds them."""
         from .columns import Vectors
         pa = frames.pa
-        lease = self._lease(name)
+        pieces = [self._vector_piece(name, key, column) for key in self._parts(name)]
+        if len(pieces) == 1:
+            values, width, lengths, ids = pieces[0]
+            rows = len(lengths)
+            return Vectors(values if rows else None, rows, width, lengths, ids.to_pylist, name)
+        from .columns import _numpy
+        np = _numpy()
+        rows = sum(len(p[2]) for p in pieces)
+        width = max(p[1] for p in pieces)
+        out = np.zeros((rows, width), dtype=pieces[0][0].type.to_pandas_dtype())
+        at = 0
+        for values, w, lengths, _ in pieces:
+            n = len(lengths)
+            if n and w:
+                out[at:at + n, :w] = values.to_numpy(zero_copy_only=True).reshape(n, w)
+            at += n
+        lengths = pa.concat_arrays([p[2] for p in pieces])
+
+        def ids():
+            return [i for p in pieces for i in p[3].to_pylist()]
+
+        return Vectors(pa.array(out.reshape(-1)) if rows else None, rows, width, lengths, ids, name)
+
+    def _vector_piece(self, name: str, key: str, column: str):
+        """``(values, width, lengths, ids)`` of one leased file's vector column."""
+        lease = self._lease(key)
         field = (lease.get("fields") or {}).get(column, "")
         if not field.startswith("v:"):
             raise ComputeError(f"input '{name}' has no vector column '{column}'")
-        t = self._file_table(name)
+        t = self._file_table(key)
         lists, lengths, ids = t.column(field), t.column("l:" + field[2:]), t.column("$id")
         lo, hi = lease.get("from", -1), lease.get("to", -1)
         if lo is not None and lo >= 0:
             lists, lengths, ids = (x.slice(lo, hi - lo) for x in (lists, lengths, ids))
-        idx = self.rows(name)
+        idx = self.rows(key)
         if idx is not None:                                    # a row index copies the chosen rows only
             lists, lengths, ids = (x.take(idx) for x in (lists, lengths, ids))
         arr = lists.chunk(0) if lists.num_chunks == 1 else lists.combine_chunks()
         width = arr.type.list_size
-        values = arr.values.slice(arr.offset * width, len(arr) * width)     # .values keeps the slots of missing rows, flatten() drops them
+        values = arr.values.slice(arr.offset * width, len(arr) * width)    # .values keeps the slots of missing rows, flatten() drops them
         length_array = lengths.chunk(0) if lengths.num_chunks == 1 else lengths.combine_chunks()
-        return Vectors(values if len(arr) else None, len(arr), width, length_array, ids.to_pylist, name)
+        return values, width, length_array, ids
 
     def _listed_vectors(self, name: str, column: str):
         from .columns import Vectors
@@ -228,6 +255,17 @@ class Inputs:
         lease = self._lease(name)
         if whole and lease.get("whole") is False:
             raise ComputeError(f"input {name} is this viewer's row subset; the whole table is not handed over")
+        keys = self._parts(name)
+        if len(keys) > 1:                                      # several dates: one file each, concatenated as chunks (no copy)
+            leases = [self._lease(k) for k in keys]
+            shared = {}
+            for each in leases:
+                for column, value in (each.get("constants") or {}).items():
+                    values = shared.setdefault(column, [])
+                    if value not in values:
+                        values.append(value)
+            return frames.pa.concat_tables([self._named(self._file_table(k), each["fields"], each.get("types") or {}, each.get("constants") or {}, shared)
+                                            for k, each in zip(keys, leases)])
         t = self._file_table(name)
         fields = lease.get("fields")
         if fields:
@@ -239,6 +277,10 @@ class Inputs:
             t = t.slice(lo, hi - lo)
         return t
 
+    def _parts(self, name: str) -> list:
+        """The lease keys of a mapped input's files, in row order: the input's own, then ``name#1`` ... for an input of several dates."""
+        return [name] + [f"{name}#{i}" for i in range(1, int(self._lease(name).get("parts") or 0) + 1)]
+
     def _file_table(self, name: str):
         """The whole table of the leased file, under the file's own field names; mapped once."""
         if name not in self._maps:
@@ -246,9 +288,10 @@ class Inputs:
         return self._maps[name]
 
     @staticmethod
-    def _named(t, fields: dict, types: dict, constants: dict):
+    def _named(t, fields: dict, types: dict, constants: dict, shared: dict | None = None):
         """The file's fields under the declared column names (no copy); an integer or boolean column the file holds as numbers is cast. A
-        ``c:`` field is not in the file: the host's one value for it (``constants``), as a dictionary column of one entry."""
+        ``c:`` field is not in the file: the host's one value for it (``constants``), as a dictionary column; ``shared`` gives the values of
+        every file of an input of several, so that they share one dictionary."""
         pa = frames.pa
         import pyarrow.compute as pc  # noqa: WPS433
         names, cols = [], []
@@ -257,7 +300,9 @@ class Inputs:
                 if column not in constants:
                     raise ComputeError(f"the lease gives no value for the column '{column}'")
                 names.append(column)
-                cols.append(pa.DictionaryArray.from_arrays(pa.repeat(pa.scalar(0, pa.int32()), t.num_rows), pa.array([constants[column]], pa.string())))
+                values = (shared or {}).get(column) or [constants[column]]
+                index = pa.repeat(pa.scalar(values.index(constants[column]), pa.int32()), t.num_rows)
+                cols.append(pa.DictionaryArray.from_arrays(index, pa.array(values, pa.string())))
                 continue
             col = t.column(field)
             want = types.get(column)

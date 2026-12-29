@@ -106,7 +106,9 @@ class Columns:
         """``(codes, values)``: int32 codes a row (-1 for an empty cell) and the distinct values, in order of first appearance."""
         pa, pc = frames.pa, _pc()
         a = self.arrow(c)
-        d = a if pa.types.is_dictionary(a.type) else pc.dictionary_encode(a)
+        if pa.types.is_dictionary(a.type):
+            a = a.cast(a.type.value_type)                            # only the values the rows hold, as a written column gives
+        d = pc.dictionary_encode(a)
         codes = d.indices.cast(pa.int32()).fill_null(-1)
         out = codes.to_numpy(zero_copy_only=True) if len(codes) else _numpy().empty(0, dtype="int32")
         out.flags.writeable = False

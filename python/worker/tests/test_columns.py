@@ -113,6 +113,39 @@ def test_a_column_the_host_supplies_reads_as_the_written_one(tmp_path):
     leased.close()
 
 
+def test_three_dates_leased_read_as_the_written_rows(tmp_path):
+    days = ["2026-01-01", "2026-01-02", "2026-01-03"]
+    leases, paths, ids, amounts, dates, matrix, lengths = {}, {}, [], [], [], [], []
+    for n, (day, width) in enumerate(zip(days, (2, 3, 1))):        # the widths differ from date to date
+        rows = [[10.0 * n + r + s / 7 for s in range(width)] for r in range(2)]
+        t = pa.table({"$id": [f"{day}-a", f"{day}-b"], "n:AMOUNT": pa.array([n + 0.1, float("nan")]),
+                      "v:PNL": pa.FixedSizeListArray.from_arrays(pa.array([v for row in rows for v in row], pa.float64()), width),
+                      "l:PNL": pa.array([width, width], pa.int32())})
+        key = "x" if n == 0 else f"x#{n}"
+        paths[key] = tmp_path / f"d{n}.arrow"
+        frames.write_ipc_file(t, paths[key], one_batch=True)
+        leases[key] = _lease(paths[key], fields={"ID": "$id", "AMOUNT": "n:AMOUNT", "business_date": "c:business_date", "PNL": "v:PNL"},
+                             constants={"business_date": day})
+        ids += [f"{day}-a", f"{day}-b"]
+        amounts += [n + 0.1, None]
+        dates += [day, day]
+        matrix += [row + [0.0] * (3 - width) for row in rows]
+        lengths += [width, width]
+    leases["x"]["parts"] = 2
+    inputs = _leased(tmp_path, paths, leases)
+    assert inputs.names() == ["x"]
+    cols = inputs.columns("x")
+    assert cols.records(["ID", "AMOUNT", "business_date"]) == list(zip(ids, amounts, dates))
+    assert cols.where("business_date", days[1]).texts("ID") == ids[2:4]
+    codes, values = cols.where("business_date", days[2]).codes("business_date")
+    assert codes.tolist() == [0, 0] and values == [days[2]]
+    v = inputs.vectors("x", "PNL")
+    assert (v.rows, v.width) == (6, 3) and v.ids() == ids and v.lengths().tolist() == lengths
+    assert np.array_equal(v.numpy(), np.array(matrix))
+    assert np.array_equal(v.sum(), np.array(matrix).sum(axis=0))
+    inputs.close()
+
+
 def test_records_is_bounded_by_the_pool_limit(tmp_path):
     inputs = _written(tmp_path, TABLE, max_rows=2)
     with pytest.raises(ComputeError, match="max-input-rows"):
