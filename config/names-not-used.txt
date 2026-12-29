@@ -1,0 +1,9 @@
+# Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Proprietary: see LICENSE.
+#
+# Names not used (read by the index guard guards/names_not_used.py): the index's default names, and the names below.
+include: default
+# AI model names (a document, comment or test names the step, not the tool).
+Fable
+Opus
+Sonnet
+Haiku
