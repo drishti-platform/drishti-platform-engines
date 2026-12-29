@@ -3,6 +3,7 @@
 
 ## 0.6.0 (unreleased)
 
+- Documentation checked against the code: the README lists every module and the engines the framework holds.
 - **A worker engine without a JAR.** `SuppliedWorkerEngine` runs a worker class whose package the host supplies as checked bytes: no generated class, no
   JAR. The engines of a JAR work as before.
 - **A worker package left behind by a killed server is checked before it is used again.** The folder is named by the full digest, and it is written again

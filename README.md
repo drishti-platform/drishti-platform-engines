@@ -3,16 +3,16 @@
 name: Drishti Engines
 summary: >-
   The first-party platform engines of the Drishti family, one Maven module and one JAR each: capacity (the capacity planner, no inputs),
-  genomics-workbench (the genomics showcase's computations), analytics (the pivot and BI query engine)
+  genomics-workbench (the genomics showcase's computations), indicators (macro indicator series and ranks), analytics (the pivot and BI query engine)
   and python (approved Python on one process pool: approved code, the functions a pack declares, and the frame engine on Polars). Each is a function from contract tables to tables with its descriptor (and the product
   id a licence grants) and its kit cases, and each rides on the engine API's `EngineBase`.
-status: all five engines are built and pass their unit tests and the whole kit (laws, recorded cases, explanations, workbooks, gates); python is in the Java reactor under the guards
+status: five engines, each with unit tests and kit cases (laws, recorded cases, explanations, workbooks, gates); python is in the Java reactor under the guards
 coordinates: {groupId: com.ash.drishtiplatform.engines, artifacts: [engine-capacity, engine-genomics-workbench, engine-indicators, engine-analytics, engines-python]}
 java: 25
-modules: [engine-capacity, engine-genomics-workbench, engine-indicators, engine-analytics, python (engine, pool), engines-guards]
+modules: [engine-capacity, engine-genomics-workbench, engine-indicators, engine-analytics, engines-worker (library), python (engine), engines-guards]
 depends-on: [engine-api (provided by the host), pyarrow (the python engine's worker interpreter; checked, never installed), tools-xlsx (provided: the workbook writer), engine-tck and engine-cli (test: the kit)]
 commands: {build: "cd java && ./mvnw clean verify", kit: "java -jar engine-tck-<v>-cli.jar tck run --engine <jar> --cases <dir> --out <dir>"}
-consumers: [Drishti (the host): its install holds the capacity, indicators, query and python JARs in <home>/lib/engines; the Drishti Genomics application installs engine-genomics-workbench into its own engines folder]
+consumers: [Drishti (the host): its install holds the capacity, indicators and python JARs in <home>/lib/engines; the Drishti Genomics application installs engine-genomics-workbench into its own engines folder]
 design: docs/plans/ENGINE_INTEGRATION_DESIGN.md in the Drishti repository (sections 2, 14 and the owner direction of 2026-11-22)
 licence: proprietary (LICENSE)
 ---
@@ -32,6 +32,8 @@ each JAR from its lib folder, checks the versions it was built against and the l
 | `analytics` (an engine hosted from the class path; also called in process) | `engine-analytics` | `drishti-platform` | the pivot engine with `AnalyticsEngine` over `PivotCore`; its kit corpus is under `java/engine-analytics/tck/` | `cells`, `members`, `changes`, `rows` | one pivot engine, called in process by the analytics host and registered by the engine host from the class path (one copy; the same id in `lib/engines` is refused). Its Rachana function provider `MathFunctions` gives eighteen functions that each make one Drishti Math call (`t_test`, `f_test`, `z_test`, `chisq_test`, `ks_test`, `jarque_bera_test`, `mad`, `huber_location`, `theil_sen_slope`, `theil_sen_intercept`, `spearman`, `autocorr`, `ewma`, `winsorize`, `gev_dist`, `gev_inv`, `gpd_dist`, `gpd_inv`); finance measures are Drishti Quant's, never here. Design: [docs/QUERY_ENGINE.md](docs/QUERY_ENGINE.md) |
 
 The framework's `lib/engines` holds the three engines `capacity`, `indicators` and `python` (`engine-analytics` is on the class path, not there); `genomics-workbench` is installed by the Drishti Genomics application into its own engines folder (its `tools/app.py install --engines-build <this build's target folder>`); the Drishti Banking application installs the Drishti Risk engines into its own engines folder.
+
+`java/engines-worker` is a library, not an engine: `WorkerEngine`, the worker pools, sessions, scratch folders and table-file hand-over that the python engine's JAR (and an engine you write in Python) bundles. See [python/README.md](python/README.md).
 
 ## Compatibility
 
@@ -60,7 +62,7 @@ Each engine's kit cases carry answers recorded from the code it replaces, so par
 ## Build and run in the IDE
 
 JDK 25. Build the engine API first (`drishti-api`: `engine-api`, the host and the kit) so `engine-api`, `engine-tck` and `engine-cli` are in the local repository, then
-`cd java && ./mvnw clean verify`. The python engine's worker needs **pyarrow** in its interpreter (`DRISHTI_PYTHON` names the one the integration tests use): this build only checks for it; if it is missing, install it yourself, e.g. `<python> -m pip install pyarrow`. IntelliJ IDEA launchers are in `run-configs/` (`Engines: build all`, `Engines: test`, `Engines: check guards`, `Engines: install release (tag only)`; open the repository root and link `java/pom.xml`, JDK 21), VS Code tasks of the same names in `drishti-platform-engines.code-workspace`. For the Python worker (`python/worker`) open the repository root in PyCharm, mark `python/worker/src` as sources and `python/worker/tests` as tests, and use the interpreter you installed pyarrow into; the worker's tests need `DRISHTI_ENGINE_HOST_JAR` or `DRISHTI_WORKER_LIB` ([python/README.md](python/README.md)).
+`cd java && ./mvnw clean verify`. The python engine's worker needs **pyarrow** in its interpreter (`DRISHTI_PYTHON` names the one the integration tests use): this build only checks for it; if it is missing, install it yourself, e.g. `<python> -m pip install pyarrow`. IntelliJ IDEA launchers are in `run-configs/` (`Engines: build all`, `Engines: test`, `Engines: check guards`, `Engines: install release (tag only)`; open the repository root and link `java/pom.xml`, JDK 25), VS Code tasks of the same names in `drishti-platform-engines.code-workspace`. For the Python worker (`python/worker`) open the repository root in PyCharm, mark `python/worker/src` as sources and `python/worker/tests` as tests, and use the interpreter you installed pyarrow into; the worker's tests need `DRISHTI_ENGINE_HOST_JAR` or `DRISHTI_WORKER_LIB` ([python/README.md](python/README.md)).
 
 ## Binding the two small engines
 
