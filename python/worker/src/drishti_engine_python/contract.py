@@ -28,7 +28,7 @@ import mmap
 import os
 import sys
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any, Callable, Sequence
 
 from . import frames
 
@@ -381,7 +381,7 @@ class Result:
     files: list = field(default_factory=list)
 
 
-def finding(kind: str, date: str, rule: str, checked: int, failing: int, words: str = "", sample_keys=(), on_fail: str = "warn") -> dict:
+def finding(kind: str, date: str, rule: str, checked: int, failing: int, words: str = "", sample_keys: Sequence[str] = (), on_fail: str = "warn") -> dict:
     """One data quality finding for ``Result.meta["findings"]`` (engine API 0.1.12): the rows of ``kind`` on ``date`` the engine's
     intake checked and those it could not use, in words, with at most 20 sample keys (ids, never values). Drishti keeps it as a result
     of the kind and date; ``on_fail`` ``hold`` places a data hold when ``failing`` is above zero."""
