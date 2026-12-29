@@ -17,6 +17,7 @@ package com.ash.drishtiplatform.engines.worker;
 
 import com.ash.drishtiplatform.api.engine.Answer;
 import com.ash.drishtiplatform.api.engine.Answers;
+import com.ash.drishtiplatform.api.engine.Finding;
 import com.ash.drishtiplatform.api.engine.Control;
 import com.ash.drishtiplatform.api.engine.Descriptor;
 import com.ash.drishtiplatform.api.engine.EngineContext;
@@ -97,6 +98,7 @@ final class WorkerSession implements Session {
         List<Table> tables = new ArrayList<>();
         List<Missing> missing = new ArrayList<>();
         List<String> notes = new ArrayList<>();
+        List<Finding> findings = new ArrayList<>();
         for (String output : request.outputs()) {
             control.check();
             Descriptor.Output spec = descriptor.output(output);
@@ -118,10 +120,61 @@ final class WorkerSession implements Session {
                         control.deadline(), control::cancelled, p -> progress(control, p), s.cpuSeconds());
                 PoolResult result = pool.submit(pr);
                 tables.add(table(output, result, scratch, control));
+                findings.addAll(findings(result.meta(), notes));
             }
         }
         Answer a = Answers.of(context, this, request, tables, missing);
-        return notes.isEmpty() ? a : Answers.withNotes(a, notes);
+        a = notes.isEmpty() ? a : Answers.withNotes(a, notes);
+        return findings.isEmpty() ? a : Answers.withFindings(a, findings);
+    }
+
+    /**
+     * The data quality findings a worker reports in its answer's {@code meta.findings} (engine API 0.1.12, {@link Finding}): each a map of
+     * kind, date, rule, onFail, checked, failing, words and sampleKeys. One that is not a map or names no kind or rule is left out with a note.
+     */
+    static List<Finding> findings(Map<String, Object> meta, List<String> notes) {
+        Object raw = meta == null ? null : meta.get("findings");
+        if (raw == null) {
+            return List.of();
+        }
+        if (!(raw instanceof List<?> list)) {
+            notes.add("the worker's meta.findings is not a list: left out");
+            return List.of();
+        }
+        List<Finding> out = new ArrayList<>();
+        int bad = 0;
+        for (Object o : list) {
+            if (!(o instanceof Map<?, ?> m)) {
+                bad++;
+                continue;
+            }
+            try {
+                List<String> keys = m.get("sampleKeys") instanceof List<?> k ? k.stream().filter(java.util.Objects::nonNull).map(String::valueOf).toList() : List.of();
+                out.add(new Finding(text(m.get("kind")), text(m.get("date")), text(m.get("rule")), text(m.get("onFail")), count(m.get("checked")),
+                        count(m.get("failing")), text(m.get("words")), keys));
+            } catch (IllegalArgumentException e) {
+                bad++;
+            }
+        }
+        if (bad > 0) {
+            notes.add(bad + " of the worker's findings name no kind or rule: left out");
+        }
+        return out;
+    }
+
+    private static String text(Object o) {
+        return o == null ? null : String.valueOf(o);
+    }
+
+    private static long count(Object o) {
+        if (o instanceof Number n) {
+            return n.longValue();
+        }
+        try {
+            return o == null ? 0 : Long.parseLong(String.valueOf(o).strip());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     /** The output's table: a table file the worker wrote under {@code out/}, else the small rows it answered. */

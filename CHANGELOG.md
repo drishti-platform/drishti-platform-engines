@@ -3,6 +3,10 @@
 
 ## 0.6.0 (unreleased)
 
+- **A worker engine reports data quality findings.** A worker's answer may carry `meta.findings`: a list of maps (`kind`, `date`, `rule`, `onFail`,
+  `checked`, `failing`, `words`, `sampleKeys`). The shell gives them to the host as the answer's findings (engine API 0.1.12, `Answer.findings`), and
+  Drishti keeps them as data quality results of the kind and date. A finding that is not a map, or names no kind or rule, is left out with a note. The
+  engines now need engine API 0.1.12 (drishti-api 1.2.0); a host before it refuses them.
 - **A worker engine without a JAR.** `SuppliedWorkerEngine` runs a worker class whose package the host supplies as checked bytes: no generated class, no
   JAR. The engines of a JAR work as before.
 - **A worker package left behind by a killed server is checked before it is used again.** The folder is named by the full digest, and it is written again

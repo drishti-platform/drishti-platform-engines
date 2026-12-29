@@ -234,6 +234,16 @@ class Result:
     files: list = field(default_factory=list)
 
 
+def finding(kind: str, date: str, rule: str, checked: int, failing: int, words: str = "", sample_keys=(), on_fail: str = "warn") -> dict:
+    """One data quality finding for ``Result.meta["findings"]`` (engine API 0.1.12): the rows of ``kind`` on ``date`` the engine's
+    intake checked and those it could not use, in words, with at most 20 sample keys (ids, never values). Drishti keeps it as a result
+    of the kind and date; ``on_fail`` ``hold`` places a data hold when ``failing`` is above zero."""
+    if not kind or not rule:
+        raise ComputeError("a finding names its kind and its rule")
+    return {"kind": kind, "date": str(date), "rule": rule, "onFail": "hold" if on_fail == "hold" else "warn", "checked": max(0, int(checked)),
+            "failing": max(0, int(failing)), "words": words or "", "sampleKeys": [str(k) for k in list(sample_keys)[:20] if k is not None]}
+
+
 HEALTH_KIND = "health"
 """The call kind the host's shell asks to learn an engine's own verdict (see :meth:`Engine.health`); never a computation, so not in ``kinds``."""
 
