@@ -1,3 +1,4 @@
 tests_engine/__init__.py
 tests_engine/echo.py
 tests_engine/sick.py
+tests_engine/paths.py

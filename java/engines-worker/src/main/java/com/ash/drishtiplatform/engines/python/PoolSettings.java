@@ -51,10 +51,14 @@ import java.util.Set;
  * @param maxGroups the most groups a measure may return
  * @param packages the allow-list of packages approved code may import (besides the safe standard library)
  * @param engines the worker engines the pool serves ({@code module:Class} each); empty: the python engine's own
+ * @param maxInputBytes the most bytes of the inputs written for one request (tables and matrices; a leased file is not written)
  */
 public record PoolSettings(int workersMin, int workersMax, long memoryBytes, int cpuSeconds, int recycleAfter, double batchShare, Duration idleStop,
         Mode mode, String isolation, Duration timeout, Duration timeoutBatch, Duration startTimeout, int maxInflightPerUser, long maxResultBytes,
-        int maxInputRows, int maxRows, int maxGroups, List<String> packages, List<String> engines) {
+        int maxInputRows, int maxRows, int maxGroups, List<String> packages, List<String> engines, long maxInputBytes) {
+
+    /** The shipped bound on the written inputs of one request. */
+    public static final long MAX_INPUT_BYTES = 512L << 20;
 
     /** How a worker isolates one request from the next. */
     public enum Mode {
@@ -67,7 +71,7 @@ public record PoolSettings(int workersMin, int workersMax, long memoryBytes, int
     /** The keys of a pool's entry in the {@code pools} document; any other key is refused in words. */
     static final Set<String> POOL_KEYS = Set.of("workers", "workers-min", "workers-max", "memory-mb", "cpu-seconds", "recycle-after", "batch-share", "idle-stop-seconds", "mode",
             "isolation", "timeout-seconds", "timeout-batch-seconds", "start-timeout-seconds", "max-inflight-per-user", "max-result-mb", "max-input-rows",
-            "max-rows", "max-groups", "packages", "engines");
+            "max-input-mb", "max-rows", "max-groups", "packages", "engines");
 
     /** How a pool runs on a host, or why it does not: what {@link #resolve} answers. */
     public record Plan(String mode, String isolation, String off) {
@@ -98,6 +102,14 @@ public record PoolSettings(int workersMin, int workersMax, long memoryBytes, int
         }
     }
 
+    /** Settings with the shipped bound on a request's written inputs. */
+    public PoolSettings(int workersMin, int workersMax, long memoryBytes, int cpuSeconds, int recycleAfter, double batchShare, Duration idleStop,
+            Mode mode, String isolation, Duration timeout, Duration timeoutBatch, Duration startTimeout, int maxInflightPerUser, long maxResultBytes,
+            int maxInputRows, int maxRows, int maxGroups, List<String> packages, List<String> engines) {
+        this(workersMin, workersMax, memoryBytes, cpuSeconds, recycleAfter, batchShare, idleStop, mode, isolation, timeout, timeoutBatch, startTimeout,
+                maxInflightPerUser, maxResultBytes, maxInputRows, maxRows, maxGroups, packages, engines, MAX_INPUT_BYTES);
+    }
+
     /** The shipped defaults of the unnamed pool: standard isolation (a pool that needs strict says so). */
     public static PoolSettings defaults() {
         return new PoolSettings(0, 4, 6L << 30, 120, 0, 0.5, Duration.ofMinutes(5), Mode.AUTO, "standard", Duration.ofSeconds(60),
@@ -124,6 +136,7 @@ public record PoolSettings(int workersMin, int workersMax, long memoryBytes, int
         m.put("max-inflight-per-user", (long) d.maxInflightPerUser);
         m.put("max-result-mb", d.maxResultBytes >> 20);
         m.put("max-input-rows", (long) d.maxInputRows);
+        m.put("max-input-mb", d.maxInputBytes >> 20);
         m.put("max-rows", (long) d.maxRows);
         m.put("max-groups", (long) d.maxGroups);
         m.put("packages", d.packages);
@@ -144,7 +157,7 @@ public record PoolSettings(int workersMin, int workersMax, long memoryBytes, int
                 Duration.ofSeconds(o.integer("timeout-seconds")), Duration.ofSeconds(o.integer("timeout-batch-seconds")),
                 Duration.ofSeconds(o.integer("start-timeout-seconds")), (int) o.integer("max-inflight-per-user"),
                 o.integer("max-result-mb") << 20, (int) o.integer("max-input-rows"), (int) o.integer("max-rows"), (int) o.integer("max-groups"), packages,
-                engines);
+                engines, o.all().containsKey("max-input-mb") ? o.integer("max-input-mb") << 20 : MAX_INPUT_BYTES);
     }
 
     /**
@@ -233,7 +246,8 @@ public record PoolSettings(int workersMin, int workersMax, long memoryBytes, int
                     m.containsKey("max-rows") ? number(m.get("max-rows")).intValue() : b.maxRows(),
                     m.containsKey("max-groups") ? number(m.get("max-groups")).intValue() : b.maxGroups(),
                     m.containsKey("packages") ? texts(m.get("packages")) : b.packages(),
-                    m.containsKey("engines") ? texts(m.get("engines")) : b.engines());
+                    m.containsKey("engines") ? texts(m.get("engines")) : b.engines(),
+                    m.containsKey("max-input-mb") ? number(m.get("max-input-mb")).longValue() << 20 : b.maxInputBytes());
         } catch (IllegalArgumentException | ClassCastException e) {
             throw new IllegalArgumentException("pool " + name + ": " + e.getMessage());
         }
@@ -265,7 +279,7 @@ public record PoolSettings(int workersMin, int workersMax, long memoryBytes, int
     public static PoolSettings strictCopy(PoolSettings b) {
         return new PoolSettings(b.workersMin, b.workersMax, b.memoryBytes, b.cpuSeconds, b.recycleAfter, b.batchShare, b.idleStop, b.mode, "strict",
                 b.timeout, b.timeoutBatch, b.startTimeout, b.maxInflightPerUser, b.maxResultBytes, b.maxInputRows, b.maxRows, b.maxGroups, b.packages,
-                b.engines);
+                b.engines, b.maxInputBytes);
     }
 
     /** True when the workers run in the strict sandbox. */

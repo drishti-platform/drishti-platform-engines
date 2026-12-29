@@ -1,12 +1,30 @@
 <!-- Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Drishti Engines. Proprietary: see LICENSE. -->
 # Changelog
 
-## 0.6.0 (2026-12-29)
+## 0.7.0 (unreleased)
 
 - **A worker engine reports data quality findings.** A worker's answer may carry `meta.findings`: a list of maps (`kind`, `date`, `rule`, `onFail`,
   `checked`, `failing`, `words`, `sampleKeys`). The shell gives them to the host as the answer's findings (engine API 0.1.12, `Answer.findings`), and
   Drishti keeps them as data quality results of the kind and date. A finding that is not a map, or names no kind or rule, is left out with a note. The
   engines now need engine API 0.1.12 (drishti-api 1.2.0); a host before it refuses them.
+- **The business date of a file read in place.** The host supplies the dated-by column of a one-date file as a constant of the lease; the worker
+  SDK reads it as any other column.
+- **Several dates read in place.** A lease of several files reads as one input, however large. An input of several dates with a vector column
+  is written instead: its matrix is one file.
+- **Inputs of one request: holds and limits.** A request that is interrupted or fails while its inputs are read waits for the reads it
+  started and lets go of every hold on the host's files; `max-input-mb` is checked against the total of inputs read at the same time, and a
+  read made again is counted once.
+- **One columnar reader for Python engines.** `inputs.columns(name)` and `inputs.vectors(name, column)` of the worker package read the input as
+  columns and matrices, the same over a written file and over the host's own file, copying only the rows a filter or `records()` keeps.
+- **A module engine can read a hot date in place.** An engine whose descriptor sets `worker-inputs: mapped` is handed the host's own file when the
+  date is hot and the caller sees all of it; otherwise a written copy of the caller's rows, as before.
+- **Inputs are prepared once a request.** Outputs that read the same input share one written copy, inputs are read at the same time (at most four),
+  and a vector column is written as a matrix file, never held in memory.
+- **A bound on written inputs.** The pool option `max-input-mb` (default 512) limits the bytes written for one request; over it the request is
+  refused in words.
+
+## 0.6.0 (2026-12-29)
+
 - **A worker engine without a JAR.** `SuppliedWorkerEngine` runs a worker class whose package the host supplies as checked bytes: no generated class, no
   JAR. The engines of a JAR work as before.
 - **A worker package left behind by a killed server is checked before it is used again.** The folder is named by the full digest, and it is written again

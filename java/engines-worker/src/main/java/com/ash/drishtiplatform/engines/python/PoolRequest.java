@@ -43,12 +43,20 @@ import java.util.function.Consumer;
  */
 public record PoolRequest(String id, String engine, String kind, Map<String, Object> params, String user, List<String> roles, String viewSignature,
         RequestClass cls, long seed, Scratch scratch, Map<String, String> inputs, Instant deadline, BooleanSupplier cancelled,
-        Consumer<Map<String, Object>> progress, int cpuSeconds) {
+        Consumer<Map<String, Object>> progress, int cpuSeconds, Map<String, Map<String, Object>> mapped) {
+
+    /** A request whose inputs are all written files. */
+    public PoolRequest(String id, String engine, String kind, Map<String, Object> params, String user, List<String> roles, String viewSignature,
+            RequestClass cls, long seed, Scratch scratch, Map<String, String> inputs, Instant deadline, BooleanSupplier cancelled,
+            Consumer<Map<String, Object>> progress, int cpuSeconds) {
+        this(id, engine, kind, params, user, roles, viewSignature, cls, seed, scratch, inputs, deadline, cancelled, progress, cpuSeconds, Map.of());
+    }
 
     public PoolRequest {
         params = Map.copyOf(params == null ? Map.of() : params);
         roles = List.copyOf(roles == null ? List.of() : roles);
         inputs = Map.copyOf(inputs == null ? Map.of() : inputs);
+        mapped = mapped == null ? Map.of() : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(mapped));
         user = user == null || user.isBlank() ? "anonymous" : user;
         viewSignature = viewSignature == null ? "" : viewSignature;
         cls = cls == null ? RequestClass.INTERACTIVE : cls;
