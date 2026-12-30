@@ -54,11 +54,12 @@ class NamesNoHostTest {
     /**
      * The python engine's pool names no host type and holds no process, thread or executor of its own, and reads no system property or
      * environment variable: the host's supervisor starts, watches and ends its workers (the engine holds a {@code Worker}, never a process).
+     * Restoring an interrupt on the current thread ({@code Thread.currentThread().interrupt()}) starts nothing and is allowed.
      * The engine-host is a <em>test</em> dependency of the pool only.
      */
     @Test
     void thePythonPoolNamesNoHostAndStartsNoProcess() {
-        Pattern forbidden = Pattern.compile("com[./]ash[./]drishtiplatform[./]api[./]engine[./]host|ProcessBuilder|Runtime\\.getRuntime|\\bThread\\b|Executors|System\\.getProperty|System\\.getenv");
+        Pattern forbidden = Pattern.compile("com[./]ash[./]drishtiplatform[./]api[./]engine[./]host|ProcessBuilder|Runtime\\.getRuntime|\\bThread\\b(?!\\.currentThread\\(\\))|Executors|System\\.getProperty|System\\.getenv");
         List<String> out = new ArrayList<>();
         List<Path> sources = new ArrayList<>(Repo.files(Repo.ROOT.resolve("python/engine/src/main"), ".java"));
         sources.addAll(Repo.files(Repo.JAVA.resolve("engines-worker/src/main"), ".java"));       // the pool lives in the shell since i12
