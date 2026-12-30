@@ -1,7 +1,7 @@
 <!-- Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Drishti Engines. Proprietary: see LICENSE. -->
 # Changelog
 
-## 0.7.0 (2026-12-29)
+## 0.7.0 (2026-12-30)
 
 - **The Python engine and the worker say engine API 0.1.12.** Both read leased host files and answer data quality findings, so their
   descriptors and JAR manifests name 0.1.12 and a host before 0.1.12 refuses them; the Java engines still say 0.1.3.
