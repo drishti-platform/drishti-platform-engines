@@ -18,7 +18,7 @@ from drishti_engine_python.contract import ComputeError, Engine, Result
 
 class Echo(Engine):
     kinds = ("total",)
-    version = "0.6.0"
+    version = "0.7.0"
 
     def compute(self, req, inputs, progress):
         if req.param("fail"):
