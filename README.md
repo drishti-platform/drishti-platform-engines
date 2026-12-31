@@ -37,8 +37,8 @@ The framework's `lib/engines` holds the three engines `capacity`, `indicators` a
 
 ## Compatibility
 
-The engines build on Drishti API, Drishti Tools and Rachana (`java/pom.xml`: `engine.api.version`,
-`drishti.tools.version`, `drishti.rachana.version`). The versions that go together are in the index repository's [COMPATIBILITY.md](https://github.com/drishti-platform/drishti-platform/blob/main/COMPATIBILITY.md).
+This is **Drishti Engines 0.7.1** (Drishti s15), for framework 2.9.11.i15. It builds on Drishti API 1.3.0, Drishti Tools 1.3.1, Rachana 1.12.0 and Drishti Math 0.4.0 (`java/pom.xml`: `engine.api.version`,
+`drishti.tools.version`, `drishti.rachana.version`, `drishti.math.version`). No engine changes what it reads, answers or refuses in this version. The versions that go together are in the index repository's [COMPATIBILITY.md](https://github.com/drishti-platform/drishti-platform/blob/main/COMPATIBILITY.md).
 
 ## Parity data
 
