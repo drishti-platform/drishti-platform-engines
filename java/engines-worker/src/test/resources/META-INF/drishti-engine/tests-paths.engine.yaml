@@ -13,7 +13,7 @@
 # See the LICENSE file in the root of this repository for the full terms.
 engine: 1
 id: tests-paths
-version: 0.7.0
+version: 0.7.1
 title: Worker shell vectors test engine
 about: >-
   The test engine of the input hand-over: sums a vector column by book, over a written matrix or over the host's own file read in place, and
