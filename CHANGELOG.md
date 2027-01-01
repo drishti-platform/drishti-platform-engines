@@ -1,7 +1,7 @@
 <!-- Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Drishti Engines. Proprietary: see LICENSE. -->
 # Changelog
 
-## 0.7.1 (unreleased)
+## 0.7.1 (2027-01-01)
 
 - **Built on Drishti API 1.3.0, Rachana 1.12.0 and Drishti Math 0.4.0.** The pins move; no engine changes what it reads, answers or refuses.
 
