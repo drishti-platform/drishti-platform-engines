@@ -206,6 +206,10 @@ number reads as empty either way. Written inputs of one request are bounded by t
 An input declared `per: []` is read in place as one file a date when every date is hot; with a vector column and more than one date it is
 written instead, as one matrix. A row's vector is written as float64.
 
+Only the columns the hot day holds are read in place: the table's promoted columns (the lake file's `promote:`). An input that asks for a
+column kept only inside the documents, or of a table written as documents alone, is written instead; the host then logs one INFO line,
+`input <name> copied: <why>`.
+
 ## The frame engine (Polars)
 
 `drishti_engine_python.frame:PolarsFrameEngine` (kind `frame`) runs a plan of the frame contract of Drishti Math (plan format version 1, `docs/FRAME-CONTRACT.md` in drishti-math) in Polars.
