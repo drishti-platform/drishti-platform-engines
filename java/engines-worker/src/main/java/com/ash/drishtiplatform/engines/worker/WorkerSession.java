@@ -405,11 +405,17 @@ final class WorkerSession implements Session {
         }
     }
 
+    /** Says once, at INFO, that the input's rows are copied for the worker instead of read in place, and why; returns null (write them). */
+    private static Handed copied(String name, String why) {
+        LOG.log(System.Logger.Level.INFO, "input {0} copied: {1}", name, why);
+        return null;
+    }
+
     /** The host's own file of the input, when it may be handed over; null: write the caller's rows instead. */
     private Handed lease(String name, InputTable table, List<String> columns, Holds holds) throws EngineException {
         Optional<MappedInput> mapped = table.mapped(columns);
         if (mapped.isEmpty()) {
-            return null;
+            return copied(name, "the host offers no file to read in place (not hot, several dates, or not all of it is the caller's to see)");
         }
         MappedInput m = mapped.get();
         boolean ok = false;
@@ -417,11 +423,11 @@ final class WorkerSession implements Session {
             List<MappedInput> files = new ArrayList<>(List.of(m));
             files.addAll(m.more());
             if (files.size() > 1 && m.fields().values().stream().anyMatch(v -> v.startsWith("v:"))) {
-                return null;                                          // the vectors of several dates are one matrix, written and mapped
+                return copied(name, "the vectors of several dates are one matrix, written and mapped");
             }
             for (MappedInput f : files) {
                 if (!sameCarriers(name, columns, f.fields())) {
-                    return null;                                      // a file holds a column as another kind of value: written instead
+                    return copied(name, "a file holds a column as another kind of value than the engine declares");
                 }
             }
             Map<String, String> typed = new LinkedHashMap<>();
