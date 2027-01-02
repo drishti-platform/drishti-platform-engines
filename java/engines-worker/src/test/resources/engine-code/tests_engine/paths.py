@@ -19,7 +19,7 @@ from drishti_engine_python.contract import Engine, Result
 
 class Paths(Engine):
     kinds = ("paths",)
-    version = "0.7.1"
+    version = "0.7.2"
 
     def compute(self, req, inputs, progress):
         vectors = inputs.vectors("paths", "PNL")

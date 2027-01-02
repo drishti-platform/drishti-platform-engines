@@ -1,7 +1,9 @@
 <!-- Copyright (c) 2026 Ashutosh Sinha <ajsinha@gmail.com>. All rights reserved. Drishti Engines. Proprietary: see LICENSE. -->
 # Changelog
 
-## Unreleased
+## 0.7.2 (unreleased)
+
+- **Built on Drishti API 1.4.0 and Rachana 1.13.0.** The pins move.
 
 - **A worker input that is copied says so.** When a `worker-inputs: mapped` engine's input cannot be read in place, the host logs one
   INFO line, `input <name> copied: <why>`, instead of copying the rows silently.
